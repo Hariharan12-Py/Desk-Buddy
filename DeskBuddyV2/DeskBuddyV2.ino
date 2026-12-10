@@ -88,7 +88,7 @@ else{g.beginPath();g.roundRect(x-25,42,50,58,15);g.fill()}}
 g.strokeStyle='#8fe8ff';g.lineWidth=4;g.beginPath();if(mood==='happy'||mood==='love')g.arc(160,113,18,.15,Math.PI-.15);
 else if(mood==='surprised')g.arc(160,122,7,0,7);
 else{g.moveTo(147,123);g.lineTo(173,123)}g.stroke();requestAnimationFrame(draw)}
-draw();sync();poll();setInterval(poll,1000);
+draw();sync();poll();setInterval(poll,1000);setInterval(sync,300000);
 </script></body></html>
 )HTML";
 String jsonEscape(String s){s.replace("\\","\\\\");s.replace("\"","\\\"");s.replace("\n"," ");s.replace("\r"," ");return s;}

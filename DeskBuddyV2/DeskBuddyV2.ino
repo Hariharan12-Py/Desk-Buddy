@@ -40,6 +40,8 @@ int reminderMinute=-1;
 String reminderText="Take a break";
 bool reminderTriggered=false;
 bool phaseAlert=false;
+String fmtTime(unsigned long seconds);
+unsigned long localSeconds();
 #include "DisplayAdapter.h"
 const char page[] PROGMEM=R"HTML(
 <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">

@@ -20,11 +20,14 @@
 #define TOUCH_PIN 5
 #define BUZZER_PIN 6
 #else
-#define SERVO_PIN 18
+#define SERVO_PIN 25
 #define TOUCH_PIN 19
-#define BUZZER_PIN 23
+#define BUZZER_PIN 26
 #endif
 #elif defined(ESP8266)
+#if DISPLAY_TYPE == 3 || DISPLAY_TYPE == 4
+#error "ESP8266 TFT SPI pins conflict with default servo/buzzer pins. Disable extras or reassign hardware GPIOs."
+#endif
 #include <Servo.h> // ESP8266 core Servo library
 #define SERVO_PIN 14 // D5
 #define TOUCH_PIN 12 // D6

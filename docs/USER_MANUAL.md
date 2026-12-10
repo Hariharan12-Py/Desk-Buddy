@@ -1,8 +1,8 @@
-# DeskBuddy v2.1 — User Manual
+# DeskBuddy — User Manual (V1, V2 and V3)
 
 **Project:** DeskBuddy, a modular ESP-based desktop companion  
 **Repository:** https://github.com/Hariharan12-Py/Desk-Buddy  
-**Status:** Code available; exact-board compilation and hardware validation pending.
+**Status:** ESP32 CI compilation passed for V1, V2 and V3; physical hardware validation pending.
 
 ## 1. What is DeskBuddy?
 DeskBuddy is a small interactive desk companion built around an ESP32-family board or ESP8266. It displays expressions and study information, hosts its own Wi-Fi dashboard, and can optionally respond to a touch input, move a servo-powered head, and beep.
@@ -22,7 +22,9 @@ DeskBuddy is a small interactive desk companion built around an ESP32-family boa
 | Beep | Short feedback on touch | Active buzzer or driver |
 
 ## 3. Choose firmware
-- **Recommended v2:** `DeskBuddyV2/DeskBuddyV2.ino` plus `DisplayAdapter.h` and `HardwareExtras.h` in the **same folder**.
+- **V1 original:** `DeskBuddyV1/DeskBuddyV1.ino`.
+- **V2:** `DeskBuddyV2/DeskBuddyV2.ino` plus its adapter headers in the same folder.
+- **V3 latest:** `DeskBuddyV3/DeskBuddyV3.ino` plus its `DisplayAdapter.h`, `HardwareExtras.h`, and `StorageAdapter.h` in the same folder.
 - **Legacy universal example:** `DeskBuddyUniversal/DeskBuddyUniversal.ino` supports display face and phone mood control but not all v2 study features.
 - Do not combine both .ino sketches in the same Arduino sketch directory.
 
@@ -30,7 +32,7 @@ DeskBuddy is a small interactive desk companion built around an ESP32-family boa
 1. Download ZIP from GitHub **Code → Download ZIP** and extract.
 2. Install Arduino IDE 2.x.
 3. In Boards Manager, install **esp32 by Espressif Systems** or **esp8266 by ESP8266 Community** depending on the board.
-4. Open `DeskBuddyV2/DeskBuddyV2.ino`.
+4. Open the matching sketch for your chosen version, preferably `DeskBuddyV3/DeskBuddyV3.ino`.
 5. Choose your display by setting `DISPLAY_TYPE` (see DISPLAY_AND_WIRING.md).
 6. Leave `ENABLE_HARDWARE_EXTRAS 0` until hardware is identified.
 7. Install the matching display libraries.
@@ -76,8 +78,61 @@ The v2 display cycles every **four seconds** in Auto mode. The phone dashboard a
 
 Character LCDs use text instead of graphics. A display is optional; choose type 0 for phone-only operation.
 
-## 8. Important limitations
-- Source has **not** been independently compiled or tested on the school's exact hardware.
+## 8. Powering DeskBuddy: laptop, power bank, or battery
+
+### Option A: Laptop USB (free, recommended for development)
+1. Use a compatible USB data/power cable from the laptop to the ESP32 development board's **USB socket**.
+2. The laptop powers the ESP32 and its compatible small display. The same cable can be used to upload firmware.
+3. Once firmware is uploaded, the Arduino IDE does not need to remain open for DeskBuddy to run.
+4. Wi-Fi phone control remains wireless, but the robot is **wired for power**.
+
+### Option B: 5V USB power bank (easiest portable option)
+1. Choose a reputable, protected USB power bank with a regulated **5V USB output** and enough current for your actual setup.
+2. Plug the power bank's USB output into the ESP32 board's **USB socket** with a compatible cable.
+3. Turn on the power bank if it has a power button. DeskBuddy should boot automatically.
+4. Connect your phone to **DeskBuddy-Robot**, then open **http://192.168.4.1**.
+5. Sync the clock after powering on. The saved reminder and pet values persist, but clock time does not.
+
+**Note:** Some power banks automatically shut off when a low-power ESP32 draws too little current. Choose one that supports low-current devices if that happens.
+
+### Option C: Separate rechargeable battery (advanced; not required)
+A bare lithium-ion or lithium-polymer cell **must not** be connected directly to the ESP32's USB, 5V, VIN or 3.3V pins. A cell's voltage changes with charge level, and improper charging or wiring can cause damage or fire.
+
+Use a **commercially assembled, protected rechargeable battery pack with a regulated 5V USB output**, or a board designed specifically for battery operation with documented battery input, charging, protection and regulation. For a standard ESP32 development board, the simplest connection remains:
+
+```text
+Protected battery pack / USB power bank
+          regulated 5V USB output
+                     |
+               USB cable
+                     |
+             ESP32 USB socket
+                     |
+               DeskBuddy
+```
+
+Do not connect or charge loose cells, improvise charging circuits, or solder directly onto battery cells. Ask a teacher or qualified adult to check any non-USB battery wiring and the exact board's power specifications.
+
+### If DeskBuddy has a servo motor
+- A moving servo can draw much more current than the ESP32 and cause resets or overload a laptop USB port.
+- **Do not power a servo from the ESP32 3.3V pin.** Use a suitable separate, regulated low-voltage servo supply rated for its current requirements.
+- The servo supply ground and ESP32 ground must share a common reference when connected by a control signal.
+- Never connect a battery directly to GPIO pins, and never connect 5V to the ESP32's 3.3V pin.
+- Confirm the servo model, its voltage/current rating and the exact ESP32 board before making a wiring diagram.
+
+### Power selection summary
+| Source | Portable? | Connection | Best for |
+|---|---|---|---|
+| Laptop USB | No | ESP32 USB socket | Coding and school demonstrations near a laptop |
+| 5V USB charger | No | ESP32 USB socket | Desk use |
+| 5V USB power bank | Yes | ESP32 USB socket | Portable school demonstrations |
+| Protected battery system with regulated 5V USB | Yes | ESP32 USB socket | Custom portable builds after checking specifications |
+
+**Do not connect a laptop USB supply and a separate supply to the ESP32 power pins simultaneously** unless the exact board has documented power-path protection. Use one verified ESP32 power input at a time.
+
+## 9. Important limitations
+
+- GitHub Actions ESP32 builds passed for V1, V2 and V3; the school's exact board and connected hardware have **not** been physically tested.
 - OLED/TFT/LCD libraries and module initialization can differ.
 - The phone's browser must stay open for spoken notifications.
 - Reminder and pet values are saved in flash; clock time still resets after a power cycle.

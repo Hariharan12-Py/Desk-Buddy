@@ -7,6 +7,9 @@
  Display-specific firmware remains in DeskBuddyUniversal/.
 */
 #define ENABLE_HARDWARE_EXTRAS 0
+#define ENABLE_SERVO 1
+#define ENABLE_TOUCH 1
+#define ENABLE_BUZZER 1
 // Select display: 0=browser, 1=SSD1306, 2=SH1106, 3=ST7735,
 // 4=ST7789 (240x240), 5=I2C character LCD.
 #define DISPLAY_TYPE 1
@@ -44,6 +47,7 @@ String fmtTime(unsigned long seconds);
 unsigned long localSeconds();
 #include "DisplayAdapter.h"
 #include "HardwareExtras.h"
+#include "StorageAdapter.h"
 const char page[] PROGMEM=R"HTML(
 <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DeskBuddy v2</title><style>
@@ -58,6 +62,7 @@ canvas{max-width:100%;background:#111c31;border-radius:18px}
 <section><h3 id="timer">25:00</h3><button onclick="cmd('/timer?action=start')">Start</button><button onclick="cmd('/timer?action=pause')">Pause</button><button onclick="cmd('/timer?action=reset')">Reset</button><p id="phase">Focus session</p></section>
 <section><h3>Virtual pet</h3><p id="pet">Loading...</p><button onclick="cmd('/pet?action=play')">Play</button><button onclick="cmd('/pet?action=rest')">Rest</button><button onclick="cmd('/pet?action=care')">Care</button></section>
 <section><h3>Expressions</h3><div id="moods"></div></section>
+<section><h3>Display page</h3><button onclick="cmd('/display?page=auto')">Auto</button><button onclick="cmd('/display?page=0')">Face</button><button onclick="cmd('/display?page=1')">Clock</button><button onclick="cmd('/display?page=2')">Timer</button><button onclick="cmd('/display?page=3')">Pet</button></section>
 <section><h3>Daily reminder</h3><input type="time" id="when"><input id="message" value="Time to stretch"><button onclick="remind()">Set reminder</button><p id="remindStatus"></p></section>
 <section><button onclick="speak('Hello! I am DeskBuddy, your study companion.')">🔊 Talk from phone</button><p>Voice uses your browser's speech synthesis, not an ESP speaker.</p></section>
 <p id="status">Ready</p>
@@ -69,7 +74,7 @@ function speak(t){if('speechSynthesis' in window){speechSynthesis.cancel();speec
 async function cmd(url){try{let r=await fetch(url);document.getElementById('status').textContent=await r.text()}catch(e){document.getElementById('status').textContent='ESP disconnected'}}
 moods.forEach(m=>{let b=document.createElement('button');b.textContent=m;b.onclick=()=>{mood=m;cmd('/mood?value='+m)};document.getElementById('moods').append(b)});
 async function sync(){let d=new Date(),sec=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();await cmd('/clock?seconds='+sec)}
-async function remind(){let v=document.getElementById('when').value;if(!v)return;let [h,m]=v.split(':').map(Number);let msg=document.getElementById('message').value;await cmd('/reminder?minute='+(h*60+m)+'&text='+encodeURIComponent(msg));document.getElementById('remindStatus').textContent='Reminder saved (while ESP stays powered)'}
+async function remind(){let v=document.getElementById('when').value;if(!v)return;let [h,m]=v.split(':').map(Number);let msg=document.getElementById('message').value;await cmd('/reminder?minute='+(h*60+m)+'&text='+encodeURIComponent(msg));document.getElementById('remindStatus').textContent='Reminder saved to ESP memory (sync clock after reboot)'}
 async function poll(){try{let d=await (await fetch('/state')).json();mood=d.mood;document.getElementById('clock').textContent=d.clock;
 document.getElementById('timer').textContent=d.timer;document.getElementById('phase').textContent=d.phase;
 document.getElementById('pet').textContent='Happiness: '+d.happiness+' | Energy: '+d.energy;
@@ -92,17 +97,25 @@ unsigned long localSeconds(){return (clockSeconds+(millis()-clockSetMillis)/1000
 void respond(String s){server.send(200,"text/plain",s);}
 void setup(){
 Serial.begin(115200);
+loadBuddy();
 displaySetup();
 #if ENABLE_HARDWARE_EXTRAS
 extrasSetup();
 #endif
 WiFi.mode(WIFI_AP);WiFi.softAP(ssid,pass);
 server.on("/",HTTP_GET,[](){server.send_P(200,"text/html",page);});
+server.on("/display",HTTP_GET,[](){
+ String p=server.arg("page");
+ if(p=="auto")selectedPage=-1;
+ else if(p=="0"||p=="1"||p=="2"||p=="3")selectedPage=p.toInt();
+ else{server.send(400,"text/plain","Invalid display page");return;}
+ respond("Display: "+p);
+});
 server.on("/mood",HTTP_GET,[](){String v=server.arg("value");if(v=="happy"||v=="normal"||v=="angry"||v=="surprised"||v=="sleepy"||v=="love"){mood=v;respond("Mood: "+v);}else server.send(400,"text/plain","Unknown mood");});
 server.on("/clock",HTTP_GET,[](){clockSeconds=(unsigned long)server.arg("seconds").toInt()%86400UL;clockSetMillis=millis();clockReady=true;reminderTriggered=false;respond("Clock synced");});
 server.on("/timer",HTTP_GET,[](){String a=server.arg("action");if(a=="start"){if(!running){running=true;phaseStart=millis();phaseAlert=false;}}else if(a=="pause"){if(running){unsigned long elapsed=millis()-phaseStart;phaseDuration=(elapsed>=phaseDuration)?1000UL:phaseDuration-elapsed;}running=false;}else if(a=="reset"){running=false;workPhase=true;phaseDuration=25UL*60000UL;phaseAlert=false;}respond("Timer: "+a);});
-server.on("/pet",HTTP_GET,[](){String a=server.arg("action");if(a=="play"){happiness=min(100,happiness+10);energy=max(0,energy-5);mood="happy";}else if(a=="rest"){energy=min(100,energy+15);mood="sleepy";}else if(a=="care"){happiness=min(100,happiness+5);energy=min(100,energy+5);}respond("Pet: "+a);});
-server.on("/reminder",HTTP_GET,[](){int m=server.arg("minute").toInt();if(m<0||m>=1440){server.send(400,"text/plain","Invalid time");return;}reminderMinute=m;reminderText=server.arg("text");reminderTriggered=false;reminderId++;respond("Reminder saved");});
+server.on("/pet",HTTP_GET,[](){String a=server.arg("action");if(a=="play"){happiness=min(100,happiness+10);energy=max(0,energy-5);mood="happy";}else if(a=="rest"){energy=min(100,energy+15);mood="sleepy";}else if(a=="care"){happiness=min(100,happiness+5);energy=min(100,energy+5);}saveBuddy();respond("Pet: "+a);});
+server.on("/reminder",HTTP_GET,[](){int m=server.arg("minute").toInt();if(m<0||m>=1440){server.send(400,"text/plain","Invalid time");return;}reminderMinute=m;reminderText=server.arg("text");reminderTriggered=false;reminderId++;saveBuddy();respond("Reminder saved");});
 server.on("/state",HTTP_GET,[](){
 unsigned long remaining=phaseDuration;if(running){unsigned long elapsed=millis()-phaseStart;remaining=elapsed>=phaseDuration?0:phaseDuration-elapsed;}
 String clock=clockReady?fmtTime(localSeconds())+" (HH:MM modulo 24h)":"Not synced";
@@ -133,6 +146,8 @@ if(now-lastPetDecay>=60000UL){
   lastPetDecay+=minutes*60000UL;
   happiness=max(0,happiness-(int)min(minutes,100UL));
   energy=max(0,energy-(int)min(minutes,100UL));
+  static unsigned long lastSaved=0;
+  if(now-lastSaved>=900000UL){saveBuddy();lastSaved=now;}
 }
 if(clockReady && reminderMinute>=0){int minute=(int)(localSeconds()/60UL);if(minute!=reminderMinute)reminderTriggered=false;else if(!reminderTriggered){reminderTriggered=true;reminderId++;mood="surprised";}}
 #if ENABLE_HARDWARE_EXTRAS

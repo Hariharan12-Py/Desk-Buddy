@@ -5,6 +5,7 @@
  NOTE: 128x64 OLED; ST7735 128x160; ST7789 240x240 default.
 */
 #define DISPLAY_TYPE 1
+#define ENABLE_HARDWARE_ADDONS 0 // 1 only after installing and wiring extras
 #define OLED_ADDRESS 0x3C
 #define LCD_ADDRESS 0x27
 #define LCD_COLS 16
@@ -71,6 +72,44 @@
  #error "DISPLAY_TYPE must be 0 through 5"
 #endif
 
+// Software-only features: no sensors required
+unsigned long focusStarted=0, focusDuration=25UL*60000UL;
+bool focusRunning=false, focusBreak=false;
+unsigned long reminderAt=0;
+String reminderText="";
+int petHappiness=70, petEnergy=80;
+unsigned long petTick=0;
+unsigned long clockEpoch=0, clockSetAt=0; // set from phone; lost on reset
+String jsonState(){
+ unsigned long now=millis();
+ unsigned long left=focusRunning ? ((now-focusStarted>=focusDuration)?0:(focusDuration-(now-focusStarted))/1000UL) : focusDuration/1000UL;
+ unsigned long current=clockEpoch?clockEpoch+(now-clockSetAt)/1000UL:0;
+ String out="{\"mood\":\""+mood+"\",\"remaining\":"+String(left)+",\"running\":"+(focusRunning?"true":"false")+
+ ",\"break\":"+(focusBreak?"true":"false")+",\"happy\":"+String(petHappiness)+",\"energy\":"+String(petEnergy)+
+ ",\"clock\":"+String(current)+",\"reminder\":\""+(reminderAt?"active":"none")+"\"}";
+ return out;
+}
+void handleAction(){
+ String a=server.arg("do");
+ if(a=="start"){focusBreak=false;focusDuration=25UL*60000UL;focusStarted=millis();focusRunning=true;}
+ else if(a=="break"){focusBreak=true;focusDuration=5UL*60000UL;focusStarted=millis();focusRunning=true;}
+ else if(a=="pause"){if(focusRunning){unsigned long elapsed=millis()-focusStarted;focusDuration=(elapsed>=focusDuration)?0:focusDuration-elapsed;focusRunning=false;}}
+ else if(a=="reset"){focusRunning=false;focusBreak=false;focusDuration=25UL*60000UL;}
+ else if(a=="feed"){petHappiness=min(100,petHappiness+12);petEnergy=min(100,petEnergy+4);mood="happy";lastInteraction=millis();}
+ else if(a=="play"){petHappiness=min(100,petHappiness+16);petEnergy=max(0,petEnergy-10);mood="love";lastInteraction=millis();}
+ else if(a=="rest"){petEnergy=min(100,petEnergy+20);mood="sleepy";lastInteraction=millis();}
+ else if(a=="clock" && server.hasArg("epoch")){clockEpoch=strtoul(server.arg("epoch").c_str(),nullptr,10);clockSetAt=millis();}
+ else if(a=="remind" && server.hasArg("minutes")){
+  int mins=constrain(server.arg("minutes").toInt(),1,1440);
+  reminderAt=millis()+(unsigned long)mins*60000UL;
+  reminderText="Reminder!";
+ }
+ else {server.send(400,"application/json","{}");return;}
+ render();server.send(200,"application/json",jsonState());
+}
+#if ENABLE_HARDWARE_ADDONS
+ #include "HardwareAddons.h"
+#endif
 const char* apName="DeskBuddy-Robot";
 const char* apPass="buddy1234";
 String mood="happy";
@@ -100,6 +139,26 @@ if(mood==='happy'||mood==='love')g.arc(160,118,17,.2,Math.PI-.2);
 else if(mood==='surprised')g.arc(160,134,7,0,7);
 else if(mood==='angry')g.arc(160,151,15,Math.PI+.3,Math.PI*2-.3);
 else{g.moveTo(148,135);g.lineTo(172,135)}g.stroke();requestAnimationFrame(draw)}draw();
+</script><section><h3>🍅 Focus timer</h3><p id="timer">25:00</p>
+<button onclick="act('start')">Focus 25m</button><button onclick="act('break')">Break 5m</button>
+<button onclick="act('pause')">Pause</button><button onclick="act('reset')">Reset</button>
+<h3>🐾 Virtual pet</h3><p id="pet">Happiness 70 | Energy 80</p>
+<button onclick="act('feed')">Feed</button><button onclick="act('play')">Play</button><button onclick="act('rest')">Rest</button>
+<h3>🕒 Clock & reminders</h3><p id="clock">Syncing...</p>
+<input id="mins" type="number" min="1" max="1440" value="10" style="width:70px">
+<button onclick="remind()">Remind me (minutes)</button>
+<p id="notice"></p><button onclick="speak()">🔊 Speak status</button></section>
+<script>
+async function act(a){try{await fetch('/action?do='+a);await refresh()}catch(e){document.querySelector('#notice').textContent='Device not connected';}}
+async function remind(){let m=document.querySelector('#mins').value;await fetch('/action?do=remind&minutes='+encodeURIComponent(m));document.querySelector('#notice').textContent='Reminder set on ESP';}
+async function refresh(){try{let s=await (await fetch('/state')).json();let n=s.remaining;document.querySelector('#timer').textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+document.querySelector('#pet').textContent='Happiness '+s.happy+' | Energy '+s.energy;
+document.querySelector('#clock').textContent=s.clock?new Date(s.clock*1000).toLocaleTimeString():'Time not set';
+}catch(e){}}
+function speak(){if('speechSynthesis' in window){speechSynthesis.speak(new SpeechSynthesisUtterance('Hello! I am DeskBuddy. Time to focus!'))}
+else document.querySelector('#notice').textContent='Browser speech not supported';}
+fetch('/action?do=clock&epoch='+Math.floor(Date.now()/1000)).then(refresh).catch(()=>{});
+setInterval(refresh,1000);
 </script></body></html>
 )HTML";
 
@@ -181,6 +240,12 @@ void setup(){
  WiFi.mode(WIFI_AP);WiFi.softAP(apName,apPass);
  server.on("/",HTTP_GET,[](){server.send_P(200,"text/html",page);});
  server.on("/set",HTTP_GET,setMood);
+ server.on("/state",HTTP_GET,[](){server.send(200,"application/json",jsonState());});
+ server.on("/action",HTTP_GET,handleAction);
+ petTick=millis();
+ #if ENABLE_HARDWARE_ADDONS
+ addonSetup();
+ #endif
  server.begin();lastInteraction=millis();
  Serial.print("DeskBuddy URL: http://");Serial.println(WiFi.softAPIP());
  render();
@@ -188,6 +253,12 @@ void setup(){
 void loop(){
  server.handleClient();
  unsigned long now=millis();
+ if(now-petTick>=60000UL){petTick=now;petHappiness=max(0,petHappiness-1);petEnergy=max(0,petEnergy-1);}
+ if(focusRunning && now-focusStarted>=focusDuration){focusRunning=false;mood="surprised";lastInteraction=now;Serial.println("Focus timer complete");}
+ if(reminderAt && (int32_t)(now-reminderAt)>=0){reminderAt=0;mood="surprised";lastInteraction=now;Serial.println(reminderText);}
+ #if ENABLE_HARDWARE_ADDONS
+ addonLoop();
+ #endif
  if(mood!="sleepy"&&now-lastInteraction>60000UL)mood="sleepy";
  if(now-lastRender>120UL){lastRender=now;render();}
 }

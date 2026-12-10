@@ -100,7 +100,7 @@ WiFi.mode(WIFI_AP);WiFi.softAP(ssid,pass);
 server.on("/",HTTP_GET,[](){server.send_P(200,"text/html",page);});
 server.on("/mood",HTTP_GET,[](){String v=server.arg("value");if(v=="happy"||v=="normal"||v=="angry"||v=="surprised"||v=="sleepy"||v=="love"){mood=v;respond("Mood: "+v);}else server.send(400,"text/plain","Unknown mood");});
 server.on("/clock",HTTP_GET,[](){clockSeconds=(unsigned long)server.arg("seconds").toInt()%86400UL;clockSetMillis=millis();clockReady=true;reminderTriggered=false;respond("Clock synced");});
-server.on("/timer",HTTP_GET,[](){String a=server.arg("action");if(a=="start"){if(!running){running=true;phaseStart=millis();}}else if(a=="pause"){if(running){unsigned long elapsed=millis()-phaseStart;phaseDuration=(elapsed>=phaseDuration)?1000UL:phaseDuration-elapsed;}running=false;}else if(a=="reset"){running=false;workPhase=true;phaseDuration=25UL*60000UL;phaseAlert=false;}respond("Timer: "+a);});
+server.on("/timer",HTTP_GET,[](){String a=server.arg("action");if(a=="start"){if(!running){running=true;phaseStart=millis();phaseAlert=false;}}else if(a=="pause"){if(running){unsigned long elapsed=millis()-phaseStart;phaseDuration=(elapsed>=phaseDuration)?1000UL:phaseDuration-elapsed;}running=false;}else if(a=="reset"){running=false;workPhase=true;phaseDuration=25UL*60000UL;phaseAlert=false;}respond("Timer: "+a);});
 server.on("/pet",HTTP_GET,[](){String a=server.arg("action");if(a=="play"){happiness=min(100,happiness+10);energy=max(0,energy-5);mood="happy";}else if(a=="rest"){energy=min(100,energy+15);mood="sleepy";}else if(a=="care"){happiness=min(100,happiness+5);energy=min(100,energy+5);}respond("Pet: "+a);});
 server.on("/reminder",HTTP_GET,[](){int m=server.arg("minute").toInt();if(m<0||m>=1440){server.send(400,"text/plain","Invalid time");return;}reminderMinute=m;reminderText=server.arg("text");reminderTriggered=false;reminderId++;respond("Reminder saved");});
 server.on("/state",HTTP_GET,[](){
@@ -118,8 +118,22 @@ void loop(){
 server.handleClient();
 static unsigned long lastDisplay=0;
 if(millis()-lastDisplay>=250UL){lastDisplay=millis();displayLoop();}unsigned long now=millis();
-if(running && now-phaseStart>=phaseDuration){workPhase=!workPhase;phaseDuration=workPhase?25UL*60000UL:5UL*60000UL;phaseStart=now;phaseAlert=true;alertId++;mood=workPhase?"happy":"surprised";}
-if(now-lastPetDecay>=60000UL){lastPetDecay=now;happiness=max(0,happiness-1);energy=max(0,energy-1);}
+if(running && now-phaseStart>=phaseDuration){
+  // Preserve excess elapsed time rather than silently extending a session.
+  unsigned long elapsed=now-phaseStart;
+  unsigned long carry=elapsed-phaseDuration;
+  workPhase=!workPhase;
+  phaseDuration=workPhase?25UL*60000UL:5UL*60000UL;
+  phaseStart=now-(carry%phaseDuration);
+  phaseAlert=true;alertId++;
+  mood=workPhase?"happy":"surprised";
+}
+if(now-lastPetDecay>=60000UL){
+  unsigned long minutes=(now-lastPetDecay)/60000UL;
+  lastPetDecay+=minutes*60000UL;
+  happiness=max(0,happiness-(int)min(minutes,100UL));
+  energy=max(0,energy-(int)min(minutes,100UL));
+}
 if(clockReady && reminderMinute>=0){int minute=(int)(localSeconds()/60UL);if(minute!=reminderMinute)reminderTriggered=false;else if(!reminderTriggered){reminderTriggered=true;reminderId++;mood="surprised";}}
 #if ENABLE_HARDWARE_EXTRAS
 extrasLoop();

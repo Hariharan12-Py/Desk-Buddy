@@ -57,6 +57,7 @@ LiquidCrystal_I2C dbScreen(LCD_ADDRESS,LCD_COLS,LCD_ROWS);
 #endif
 
 bool dbReady=false;
+int selectedPage=-1; // -1 = auto cycle; 0 face, 1 clock, 2 timer, 3 pet
 void displaySetup(){
 #if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2 || DISPLAY_TYPE == 5
  Wire.begin(DB_SDA,DB_SCL);
@@ -111,7 +112,7 @@ void displayLoop(){
 #else
  if(!dbReady)return;
  // Rotate face, clock, timer and virtual-pet pages every 4 seconds.
- int page=(millis()/4000UL)%4;
+ int page=selectedPage<0?(int)((millis()/4000UL)%4):selectedPage;
  unsigned long remain=phaseDuration;
  if(running){unsigned long elapsed=millis()-phaseStart;remain=elapsed>=phaseDuration?0:phaseDuration-elapsed;}
  String timerText=fmtTime((remain+999UL)/1000UL);
@@ -145,7 +146,8 @@ void displayLoop(){
  dbScreen.display();
  #endif
 #elif DISPLAY_TYPE == 5
- dbScreen.clear();
+ static int lastPage=-1;
+ if(page!=lastPage){dbScreen.clear();lastPage=page;}
  dbScreen.setCursor(0,0);
  if(page==0){dbScreen.print("Buddy: ");dbScreen.print(mood);}
  if(page==1){dbScreen.print("Clock");dbScreen.setCursor(0,1);dbScreen.print(timeText);}

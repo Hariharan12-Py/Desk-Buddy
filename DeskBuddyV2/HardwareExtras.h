@@ -90,7 +90,7 @@ lastButton=pressed;
 if(beepUntil && (long)(t-beepUntil)>=0){digitalWrite(BUZZER_PIN,LOW);beepUntil=0;}
 #endif
 #if ENABLE_SERVO
-if(t-lastMove>3000UL){lastMove=t;headAngle=(headAngle==90)?65:((headAngle==65)?115:90);head.write(headAngle);}
+if(t-lastMove>3000UL){lastMove=t;headAngle=(mood=="sleepy")?90:((mood=="happy"||mood=="love")?((headAngle==65)?115:65):((mood=="surprised")?110:90));head.write(headAngle);}
 #endif
 }
 #endif

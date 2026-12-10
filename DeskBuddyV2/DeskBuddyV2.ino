@@ -25,8 +25,7 @@ ESP8266WebServer server(80);
 #else
 #error "Select ESP32 or ESP8266 board"
 #endif
-#include "HardwareExtras.h"
-// DisplayAdapter.h is included below after the shared state declarations.
+// Hardware and display adapters are included after shared state declarations.
 const char* ssid="DeskBuddy-Robot";
 const char* pass="buddy1234";
 String mood="happy";
@@ -40,9 +39,11 @@ int reminderMinute=-1;
 String reminderText="Take a break";
 bool reminderTriggered=false;
 bool phaseAlert=false;
+unsigned long alertId=0,reminderId=0;
 String fmtTime(unsigned long seconds);
 unsigned long localSeconds();
 #include "DisplayAdapter.h"
+#include "HardwareExtras.h"
 const char page[] PROGMEM=R"HTML(
 <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DeskBuddy v2</title><style>
@@ -61,7 +62,7 @@ canvas{max-width:100%;background:#111c31;border-radius:18px}
 <section><button onclick="speak('Hello! I am DeskBuddy, your study companion.')">🔊 Talk from phone</button><p>Voice uses your browser's speech synthesis, not an ESP speaker.</p></section>
 <p id="status">Ready</p>
 <script>
-let mood='happy', lastAlert='', lastReminder='';
+let mood='happy', lastAlertId=0, lastReminderId=0;
 const c=document.getElementById('face'),g=c.getContext('2d');
 const moods=['happy','normal','angry','surprised','sleepy','love'];
 function speak(t){if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}else alert('Speech not supported')}
@@ -72,8 +73,8 @@ async function remind(){let v=document.getElementById('when').value;if(!v)return
 async function poll(){try{let d=await (await fetch('/state')).json();mood=d.mood;document.getElementById('clock').textContent=d.clock;
 document.getElementById('timer').textContent=d.timer;document.getElementById('phase').textContent=d.phase;
 document.getElementById('pet').textContent='Happiness: '+d.happiness+' | Energy: '+d.energy;
-if(d.alert && d.alert!==lastAlert){lastAlert=d.alert;speak(d.alert)}
-if(d.reminder && d.reminder!==lastReminder){lastReminder=d.reminder;speak(d.reminder)}
+if(d.alert && d.alertId!==lastAlertId){lastAlertId=d.alertId;speak(d.alert)}
+if(d.reminder && d.reminderId!==lastReminderId){lastReminderId=d.reminderId;speak(d.reminder)}
 }catch(e){}}
 function draw(){let t=Date.now();g.clearRect(0,0,320,165);g.fillStyle='#8fe8ff';
 for(let x of [100,220]){if(mood==='sleepy'||t%4300<140)g.fillRect(x-25,72,50,4);
@@ -99,9 +100,9 @@ WiFi.mode(WIFI_AP);WiFi.softAP(ssid,pass);
 server.on("/",HTTP_GET,[](){server.send_P(200,"text/html",page);});
 server.on("/mood",HTTP_GET,[](){String v=server.arg("value");if(v=="happy"||v=="normal"||v=="angry"||v=="surprised"||v=="sleepy"||v=="love"){mood=v;respond("Mood: "+v);}else server.send(400,"text/plain","Unknown mood");});
 server.on("/clock",HTTP_GET,[](){clockSeconds=(unsigned long)server.arg("seconds").toInt()%86400UL;clockSetMillis=millis();clockReady=true;reminderTriggered=false;respond("Clock synced");});
-server.on("/timer",HTTP_GET,[](){String a=server.arg("action");if(a=="start"){running=true;phaseStart=millis();}else if(a=="pause"){if(running){unsigned long elapsed=millis()-phaseStart;phaseDuration=(elapsed>=phaseDuration)?1000UL:phaseDuration-elapsed;}running=false;}else if(a=="reset"){running=false;workPhase=true;phaseDuration=25UL*60000UL;phaseAlert=false;}respond("Timer: "+a);});
+server.on("/timer",HTTP_GET,[](){String a=server.arg("action");if(a=="start"){if(!running){running=true;phaseStart=millis();}}else if(a=="pause"){if(running){unsigned long elapsed=millis()-phaseStart;phaseDuration=(elapsed>=phaseDuration)?1000UL:phaseDuration-elapsed;}running=false;}else if(a=="reset"){running=false;workPhase=true;phaseDuration=25UL*60000UL;phaseAlert=false;}respond("Timer: "+a);});
 server.on("/pet",HTTP_GET,[](){String a=server.arg("action");if(a=="play"){happiness=min(100,happiness+10);energy=max(0,energy-5);mood="happy";}else if(a=="rest"){energy=min(100,energy+15);mood="sleepy";}else if(a=="care"){happiness=min(100,happiness+5);energy=min(100,energy+5);}respond("Pet: "+a);});
-server.on("/reminder",HTTP_GET,[](){int m=server.arg("minute").toInt();if(m<0||m>=1440){server.send(400,"text/plain","Invalid time");return;}reminderMinute=m;reminderText=server.arg("text");reminderTriggered=false;respond("Reminder saved");});
+server.on("/reminder",HTTP_GET,[](){int m=server.arg("minute").toInt();if(m<0||m>=1440){server.send(400,"text/plain","Invalid time");return;}reminderMinute=m;reminderText=server.arg("text");reminderTriggered=false;reminderId++;respond("Reminder saved");});
 server.on("/state",HTTP_GET,[](){
 unsigned long remaining=phaseDuration;if(running){unsigned long elapsed=millis()-phaseStart;remaining=elapsed>=phaseDuration?0:phaseDuration-elapsed;}
 String clock=clockReady?fmtTime(localSeconds())+" (HH:MM modulo 24h)":"Not synced";
@@ -117,9 +118,9 @@ void loop(){
 server.handleClient();
 static unsigned long lastDisplay=0;
 if(millis()-lastDisplay>=250UL){lastDisplay=millis();displayLoop();}unsigned long now=millis();
-if(running && now-phaseStart>=phaseDuration){workPhase=!workPhase;phaseDuration=workPhase?25UL*60000UL:5UL*60000UL;phaseStart=now;phaseAlert=true;mood=workPhase?"happy":"surprised";}
+if(running && now-phaseStart>=phaseDuration){workPhase=!workPhase;phaseDuration=workPhase?25UL*60000UL:5UL*60000UL;phaseStart=now;phaseAlert=true;alertId++;mood=workPhase?"happy":"surprised";}
 if(now-lastPetDecay>=60000UL){lastPetDecay=now;happiness=max(0,happiness-1);energy=max(0,energy-1);}
-if(clockReady && reminderMinute>=0){int minute=(int)(localSeconds()/60UL);if(minute!=reminderMinute)reminderTriggered=false;else if(!reminderTriggered){reminderTriggered=true;mood="surprised";}}
+if(clockReady && reminderMinute>=0){int minute=(int)(localSeconds()/60UL);if(minute!=reminderMinute)reminderTriggered=false;else if(!reminderTriggered){reminderTriggered=true;reminderId++;mood="surprised";}}
 #if ENABLE_HARDWARE_EXTRAS
 extrasLoop();
 #endif

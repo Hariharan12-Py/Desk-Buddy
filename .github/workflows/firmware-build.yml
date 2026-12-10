@@ -1,0 +1,65 @@
+name: DeskBuddy v2 firmware build
+
+on:
+  push:
+    paths:
+      - 'DeskBuddyV2/**'
+      - '.github/workflows/firmware-build.yml'
+  pull_request:
+    paths:
+      - 'DeskBuddyV2/**'
+      - '.github/workflows/firmware-build.yml'
+  workflow_dispatch:
+
+jobs:
+  compile:
+    name: ${{ matrix.board }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - board: esp32
+            fqbn: esp32:esp32:esp32
+            core: esp32:esp32
+            index: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          - board: esp8266
+            fqbn: esp8266:esp8266:nodemcuv2
+            core: esp8266:esp8266
+            index: https://arduino.esp8266.com/stable/package_esp8266com_index.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install board core
+        run: |
+          arduino-cli core update-index --additional-urls "${{ matrix.index }}"
+          arduino-cli core install "${{ matrix.core }}" --additional-urls "${{ matrix.index }}"
+      - name: Install optional display and servo libraries
+        run: |
+          arduino-cli lib install "Adafruit GFX Library" "Adafruit SSD1306" "Adafruit SH110X" "Adafruit ST7735 and ST7789 Library" "LiquidCrystal I2C"
+          if [ "${{ matrix.board }}" = "esp32" ]; then
+            arduino-cli lib install "ESP32Servo"
+          fi
+      - name: Compile all six display modes (no extra sensors)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for mode in 0 1 2 3 4 5; do
+            sed -i -E "s/^#define DISPLAY_TYPE [0-9]+/#define DISPLAY_TYPE ${mode}/" DeskBuddyV2/DeskBuddyV2.ino
+            echo "::group::${{ matrix.board }} display ${mode}"
+            arduino-cli compile --fqbn "${{ matrix.fqbn }}" --additional-urls "${{ matrix.index }}" DeskBuddyV2
+            echo "::endgroup::"
+          done
+      - name: Compile optional hardware on compatible configurations
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i -E 's/^#define ENABLE_HARDWARE_EXTRAS [01]/#define ENABLE_HARDWARE_EXTRAS 1/' DeskBuddyV2/DeskBuddyV2.ino
+          for mode in 0 1; do
+            sed -i -E "s/^#define DISPLAY_TYPE [0-9]+/#define DISPLAY_TYPE ${mode}/" DeskBuddyV2/DeskBuddyV2.ino
+            arduino-cli compile --fqbn "${{ matrix.fqbn }}" --additional-urls "${{ matrix.index }}" DeskBuddyV2
+          done
+          if [ "${{ matrix.board }}" = "esp32" ]; then
+            sed -i -E 's/^#define DISPLAY_TYPE [0-9]+/#define DISPLAY_TYPE 4/' DeskBuddyV2/DeskBuddyV2.ino
+            arduino-cli compile --fqbn "${{ matrix.fqbn }}" --additional-urls "${{ matrix.index }}" DeskBuddyV2
+          fi

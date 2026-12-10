@@ -2,6 +2,16 @@
 
 A modular ESP32/ESP8266 desk companion with animated expressions, a local Wi-Fi dashboard, study tools and optional moving/touch hardware.
 
+## Firmware versions (kept separate)
+
+| Version | Sketch | Purpose |
+|---|---|---|
+| **V1** | [DeskBuddyV1/DeskBuddyV1.ino](DeskBuddyV1/DeskBuddyV1.ino) | Original basic DeskBuddy, archived separately |
+| **V2** | [DeskBuddyV2/DeskBuddyV2.ino](DeskBuddyV2/DeskBuddyV2.ino) | Stable feature baseline: timer, pet, reminders, display selection, storage |
+| **V3** | [DeskBuddyV3/DeskBuddyV3.ino](DeskBuddyV3/DeskBuddyV3.ino) | Latest experimental build: animated eyes, study counter, personality, dashboard bars and mood servo |
+
+Each folder is independent: open the corresponding `.ino` file with its matching folder name in Arduino IDE. V2 and V3 each include their own adapter headers. The root `DeskBuddy.ino` is retained as the original legacy entry point, and `DeskBuddyUniversal/` is retained for compatibility. **V3 compilation and hardware verification are pending.**
+
 ## 📚 Documentation and manuals
 
 | Document | Contents |

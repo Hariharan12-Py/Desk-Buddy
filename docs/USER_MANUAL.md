@@ -56,19 +56,19 @@ Tap **Start** to begin a 25-minute focus session. **Pause** stops the countdown,
 Tap **Sync clock from phone**. The ESP uses the supplied local time and counts seconds using its uptime. It has no battery-backed clock, so time resets when the ESP reboots.
 
 ### Reminder
-Select a time in the time picker, type a message, and tap **Set reminder**. Only one reminder is stored in RAM. Leave the dashboard open for spoken notifications. Reminders are not Android system notifications.
+Select a time in the time picker, type a message, and tap **Set reminder**. Only one reminder is stored in nonvolatile memory. Leave the dashboard open for spoken notifications. Reminders are not Android system notifications.
 
 ### Virtual pet
-**Play** increases happiness but uses energy. **Rest** restores energy. **Care** increases both. Both values gradually decrease while powered.
+**Play** increases happiness but uses energy. **Rest** restores energy. **Care** increases both. Both values gradually decrease while powered. Changes are saved after pet actions and periodically (about every 15 minutes) to limit flash wear.
 
 ### Moods and talking
 Tap a mood to change the face. Tap **Talk from phone** to hear the browser's sample spoken phrase. A buzzer cannot pronounce words.
 
 ### Optional hardware
-Set `ENABLE_HARDWARE_EXTRAS 1`, install the servo library and connect a compatible servo, active-low touch input/button and active buzzer as documented. The optional module expects all three connections to be configured. Do not enable extras blindly on an unknown board.
+Set `ENABLE_HARDWARE_EXTRAS 1`, install the servo library and connect a compatible servo, active-low touch input/button and active buzzer as documented. The optional module supports independent `ENABLE_SERVO`, `ENABLE_TOUCH`, and `ENABLE_BUZZER` switches (1/0), but requires `ENABLE_HARDWARE_EXTRAS 1` first. Do not enable extras blindly on an unknown board.
 
 ## 7. Physical display pages
-The v2 display cycles every **four seconds**:
+The v2 display cycles every **four seconds** in Auto mode. The phone dashboard also has Face, Clock, Timer and Pet buttons to lock a page:
 1. Animated robot eyes and mouth.
 2. Clock.
 3. Focus/break countdown.
@@ -80,7 +80,7 @@ Character LCDs use text instead of graphics. A display is optional; choose type 
 - Source has **not** been independently compiled or tested on the school's exact hardware.
 - OLED/TFT/LCD libraries and module initialization can differ.
 - The phone's browser must stay open for spoken notifications.
-- No persistent reminders, pet state, or time across power cycles.
+- Reminder and pet values are saved in flash; clock time still resets after a power cycle.
 - No real microphone, offline speech recognition, or onboard spoken audio.
 - Servo movement is automatic, not speech-synchronized.
 - Some ESP32-C3/S3 and ESP8266 pins need board-specific changes.

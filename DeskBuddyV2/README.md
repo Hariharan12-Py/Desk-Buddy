@@ -1,12 +1,12 @@
 # DeskBuddy v2: modular upgrades
 
-The existing `DeskBuddyUniversal/DeskBuddyUniversal.ino` is unchanged. Version 2 is a separate experimental firmware that focuses on new behaviors and phone controls. **The v2 sketch does not yet render its face to a physical OLED/TFT/LCD**; use the existing Universal sketch for display output until these branches are integrated.
+The existing `DeskBuddyUniversal/DeskBuddyUniversal.ino` is unchanged. Version 2 is a separate experimental firmware that focuses on new behaviors and phone controls. **The v2 sketch now includes an optional physical display adapter** for OLED, TFT, and I2C character LCD. Display support is provisional until compiled and tested on the exact school hardware.
 
 ## Files
 - `DeskBuddyV2/DeskBuddyV2.ino`: No-sensor features. Works with ESP32-family and ESP8266 Wi-Fi; phone browser UI.
-- `DeskBuddyV2/HardwareExtras.h`: Optional servo head movement, digital touch/button reactions, active buzzer feedback.
+- `DeskBuddyV2/HardwareExtras.h`: Optional servo head movement, digital touch/button reactions, active buzzer feedback.\n- `DeskBuddyV2/DisplayAdapter.h`: Optional OLED/TFT/LCD face, clock, timer and pet screens.
 
-Both files must stay in the **same DeskBuddyV2 folder**. Arduino IDE opens `DeskBuddyV2.ino`.
+All three source files must stay in the **same DeskBuddyV2 folder**. Arduino IDE opens `DeskBuddyV2.ino`.
 
 ## No-extra-hardware features
 - 25-minute focus / 5-minute break Pomodoro
@@ -43,3 +43,22 @@ Install `ESP32Servo` for ESP32. For ESP8266, use the core's Servo library. The s
 5. Only after verifying components, enable extras, install servo library, wire carefully and Verify again.
 
 **Status:** source committed; not independently compiled or tested on physical hardware. Board- and library-specific adjustments may be necessary.
+
+
+## Physical displays (v2)
+Edit `#define DISPLAY_TYPE 1` near the top of `DeskBuddyV2.ino`:
+
+| Value | Display | Library |
+|---|---|---|
+| 0 | Phone browser only | No display library |
+| 1 | SSD1306 128x64 I2C OLED | Adafruit GFX + Adafruit SSD1306 |
+| 2 | SH1106 128x64 I2C OLED | Adafruit GFX + Adafruit SH110X |
+| 3 | ST7735 SPI TFT (common 128x160) | Adafruit GFX + Adafruit ST7735 and ST7789 |
+| 4 | ST7789 SPI TFT (240x240 default) | Adafruit GFX + Adafruit ST7735 and ST7789 |
+| 5 | I2C 16x2 character LCD | Compatible LiquidCrystal_I2C |
+
+Screen pages rotate every 4 seconds: animated eyes, clock, Pomodoro, virtual pet. The clock needs a phone sync; reminders and speaking use the phone browser. For I2C LCDs, change `LCD_COLS`, `LCD_ROWS`, and `LCD_ADDRESS` if needed. Some LCD libraries use `begin()` instead of `init()`.
+
+I2C default wiring: ESP32 classic SDA21/SCL22; ESP8266 SDA4/SCL5. C3/S3 starter pin choices are in `DisplayAdapter.h` and must be verified for the actual board. SPI TFT uses the board core's default SPI SCK/MOSI pins plus CS/DC/RST defined in the adapter; verify board pinout, display dimensions and voltage. Use appropriate power supply and common ground.
+
+**Unverified:** Firmware has not been compiled or hardware tested. Some display modules require different init sequences, color order, SPI pins or library versions.

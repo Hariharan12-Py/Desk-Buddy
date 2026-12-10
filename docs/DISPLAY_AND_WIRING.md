@@ -62,12 +62,12 @@ Set `ENABLE_HARDWARE_EXTRAS 1` only after checking components.
 
 | Board | Servo signal | Touch / button | Active buzzer |
 |---|---|---|---|
-| ESP32 classic | GPIO18 | GPIO19 | GPIO23 |
+| ESP32 classic | GPIO25 | GPIO19 | GPIO26 |
 | ESP8266 NodeMCU | D5 / GPIO14 | D6 / GPIO12 | D7 / GPIO13 |
 | ESP32-C3 starter | GPIO3 | GPIO4 | GPIO5 |
 | ESP32-S3 starter | GPIO4 | GPIO5 | GPIO6 |
 
-**Critical pin conflict:** On classic ESP32, the default servo pin **GPIO18** and buzzer pin **GPIO23** conflict with the default TFT SPI SCK and MOSI pins. On ESP8266, servo D5 conflicts with TFT SCK and buzzer D7 conflicts with TFT MOSI. **Do not enable TFT + hardware extras with these defaults.** Reassign the optional hardware pins to safe free GPIOs before compiling/uploading.
+**Pin conflicts:** Classic ESP32 servo/buzzer defaults were moved to GPIO25/GPIO26 to avoid TFT SPI SCK/MOSI conflicts. ESP8266 still has servo D5 and buzzer D7 conflicts with TFT SPI; firmware now stops compilation for ESP8266 TFT + extras until you reassign safe GPIOs. Confirm all assignments against your specific board, especially C3/S3.
 
 For a simple button, connect one side to `TOUCH_PIN` and the other to GND; code uses `INPUT_PULLUP`. A digital touch module must produce **active-low** output, not active-high. An ESP32 capacitive-touch GPIO is not automatically supported by this module.
 

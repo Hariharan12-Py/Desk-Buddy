@@ -7,6 +7,13 @@
  Display-specific firmware remains in DeskBuddyUniversal/.
 */
 #define ENABLE_HARDWARE_EXTRAS 0
+// Select display: 0=browser, 1=SSD1306, 2=SH1106, 3=ST7735,
+// 4=ST7789 (240x240), 5=I2C character LCD.
+#define DISPLAY_TYPE 1
+#define OLED_ADDRESS 0x3C
+#define LCD_ADDRESS 0x27
+#define LCD_COLS 16
+#define LCD_ROWS 2
 #if defined(ESP32)
 #include <WiFi.h>
 #include <WebServer.h>
@@ -19,6 +26,7 @@ ESP8266WebServer server(80);
 #error "Select ESP32 or ESP8266 board"
 #endif
 #include "HardwareExtras.h"
+// DisplayAdapter.h is included below after the shared state declarations.
 const char* ssid="DeskBuddy-Robot";
 const char* pass="buddy1234";
 String mood="happy";
@@ -32,6 +40,7 @@ int reminderMinute=-1;
 String reminderText="Take a break";
 bool reminderTriggered=false;
 bool phaseAlert=false;
+#include "DisplayAdapter.h"
 const char page[] PROGMEM=R"HTML(
 <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DeskBuddy v2</title><style>
@@ -80,6 +89,7 @@ unsigned long localSeconds(){return (clockSeconds+(millis()-clockSetMillis)/1000
 void respond(String s){server.send(200,"text/plain",s);}
 void setup(){
 Serial.begin(115200);
+displaySetup();
 #if ENABLE_HARDWARE_EXTRAS
 extrasSetup();
 #endif
@@ -102,7 +112,9 @@ server.send(200,"application/json",out);
 server.begin();lastPetDecay=millis();Serial.println(WiFi.softAPIP());
 }
 void loop(){
-server.handleClient();unsigned long now=millis();
+server.handleClient();
+static unsigned long lastDisplay=0;
+if(millis()-lastDisplay>=250UL){lastDisplay=millis();displayLoop();}unsigned long now=millis();
 if(running && now-phaseStart>=phaseDuration){workPhase=!workPhase;phaseDuration=workPhase?25UL*60000UL:5UL*60000UL;phaseStart=now;phaseAlert=true;mood=workPhase?"happy":"surprised";}
 if(now-lastPetDecay>=60000UL){lastPetDecay=now;happiness=max(0,happiness-1);energy=max(0,energy-1);}
 if(clockReady && reminderMinute>=0){int minute=(int)(localSeconds()/60UL);if(minute!=reminderMinute)reminderTriggered=false;else if(!reminderTriggered){reminderTriggered=true;mood="surprised";}}

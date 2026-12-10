@@ -109,7 +109,7 @@ String clock=clockReady?fmtTime(localSeconds())+" (HH:MM modulo 24h)":"Not synce
 if(clockReady){unsigned long s=localSeconds();char b[9];snprintf(b,sizeof(b),"%02lu:%02lu:%02lu",s/3600UL,(s/60UL)%60UL,s%60UL);clock=String(b);}
 String reminder=(clockReady&&reminderTriggered)?reminderText:"";
 String alert=phaseAlert?(workPhase?"Break finished! Back to focus.":"Focus complete! Take a break."):"";
-String out="{\"mood\":\""+jsonEscape(mood)+"\",\"clock\":\""+clock+"\",\"timer\":\""+fmtTime((remaining+999UL)/1000UL)+"\",\"phase\":\""+String(workPhase?"Focus session":"Break session")+"\",\"happiness\":"+String(happiness)+",\"energy\":"+String(energy)+",\"alert\":\""+jsonEscape(alert)+"\",\"reminder\":\""+jsonEscape(reminder)+"\"}";
+String out="{\"mood\":\""+jsonEscape(mood)+"\",\"clock\":\""+clock+"\",\"timer\":\""+fmtTime((remaining+999UL)/1000UL)+"\",\"phase\":\""+String(workPhase?"Focus session":"Break session")+"\",\"happiness\":"+String(happiness)+",\"energy\":"+String(energy)+",\"alert\":\""+jsonEscape(alert)+"\",\"alertId\":"+String(alertId)+",\"reminderId\":"+String(reminderId)+",\"reminder\":\""+jsonEscape(reminder)+"\"}";
 server.send(200,"application/json",out);
 });
 server.begin();lastPetDecay=millis();Serial.println(WiFi.softAPIP());

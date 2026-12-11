@@ -61,3 +61,11 @@ Source code and documentation are available, but **the v2 firmware has not yet b
 ## License
 
 No license has been added yet. Contact the repository owner for reuse permissions.
+
+## 🖥️ Interactive V3 Simulator
+
+Preview DeskBuddy in a browser without an ESP32. The standalone fullscreen simulator includes animated eyes, blinking and winking, mood controls, Pomodoro, virtual pet, clock, reminders, display modes, and simulated hardware interactions.
+
+**[Open the simulator source](simulator/index.html)** · [Download HTML](https://raw.githubusercontent.com/Hariharan12-Py/Desk-Buddy/main/simulator/index.html)
+
+To run it, download `simulator/index.html` and open it in Chrome or another modern browser. This is an offline simulation, not a live connection to the board.

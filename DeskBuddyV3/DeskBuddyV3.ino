@@ -141,7 +141,11 @@ server.begin();lastPetDecay=millis();Serial.println(WiFi.softAPIP());
 void loop(){
 server.handleClient();
 static unsigned long lastDisplay=0;
-if(millis()-lastDisplay>=250UL){lastDisplay=millis();displayLoop();}unsigned long now=millis();
+unsigned long interval=250UL;
+#if DISPLAY_TYPE >= 1 && DISPLAY_TYPE <= 4
+if((selectedPage<0?(int)((millis()/4000UL)%4):selectedPage)==0)interval=40UL;
+#endif
+if(millis()-lastDisplay>=interval){lastDisplay=millis();displayLoop();}unsigned long now=millis();
 if(running && now-phaseStart>=phaseDuration){
   // Preserve excess elapsed time rather than silently extending a session.
   unsigned long elapsed=now-phaseStart;

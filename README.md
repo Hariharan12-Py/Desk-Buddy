@@ -58,9 +58,11 @@ Each folder is independent: open the corresponding `.ino` file with its matching
 
 Source code and documentation are available, but **the v2 firmware has not yet been independently compiled or validated on all listed boards and displays**. Some libraries and modules require different initialization or pin assignments. **Classic ESP32 and ESP8266 default TFT SPI pins conflict with some optional servo/buzzer pins**: resolve this before enabling both. See the wiring guide. Browser speech is produced by the phone, not the ESP buzzer.
 
-## License
+## 📄 License
 
-No license has been added yet. Contact the repository owner for reuse permissions.
+DeskBuddy is released under the **[MIT License](LICENSE)**. Copyright © 2026 Hariharan.
+
+You may use, modify, distribute, and commercially use the code, including the firmware and browser simulator, as long as you retain the required copyright and license notice. The software is provided **as is**, without warranty.
 
 ## 🖥️ Interactive V3 Simulator
 

@@ -71,6 +71,8 @@ canvas{max-width:100%;background:#111c31;border-radius:18px}
 <p id="status">Ready</p>
 <script>
 let mood='happy', lastAlertId=0, lastReminderId=0, glance=0;
+// Automatic blinks and occasional single-eye winks, browser face only.
+let eyeAction='none', eyeActionUntil=0, nextEyeAction=Date.now()+2500;
 const c=document.getElementById('face'),g=c.getContext('2d');
 const moods=['happy','normal','angry','surprised','sleepy','love'];
 function speak(t){if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}else alert('Speech not supported')}
@@ -87,8 +89,11 @@ document.getElementById('buddyMessage').textContent=d.message;
 if(d.alert && d.alertId!==lastAlertId){lastAlertId=d.alertId;speak(d.alert)}
 if(d.reminder && d.reminderId!==lastReminderId){lastReminderId=d.reminderId;speak(d.reminder)}
 }catch(e){}}
-function draw(){let t=Date.now();glance=Math.sin(t/2200)*5;g.clearRect(0,0,320,165);g.fillStyle='#8fe8ff';
-for(let x of [100,220]){if(mood==='sleepy'||t%4300<140)g.fillRect(x-25,72,50,4);
+function draw(){let t=Date.now();glance=Math.sin(t/2200)*5;
+if(t>=nextEyeAction){let r=Math.random();eyeAction=r<0.65?'both':r<0.825?'left':'right';eyeActionUntil=t+(eyeAction==='both'?140:260);nextEyeAction=t+2800+Math.random()*2600;}
+let active=t<eyeActionUntil?eyeAction:'none';
+g.clearRect(0,0,320,165);g.fillStyle='#8fe8ff';
+for(let x of [100,220]){let closed=mood==='sleepy'||active==='both'||(active==='left'&&x===100)||(active==='right'&&x===220);if(closed)g.fillRect(x-25,72,50,4);
 else if(mood==='love'){g.font='52px sans-serif';g.textAlign='center';g.fillText('♥',x,94)}
 else{g.beginPath();g.roundRect(x-25+glance,42,50,58,15);g.fill()}}
 g.strokeStyle='#8fe8ff';g.lineWidth=4;g.beginPath();if(mood==='happy'||mood==='love')g.arc(160,113,18,.15,Math.PI-.15);

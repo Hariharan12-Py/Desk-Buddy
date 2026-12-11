@@ -1,0 +1,37 @@
+name: DeskBuddy V4 Phase 1 tests
+on:
+  push:
+    branches: [feature/deskbuddy-v4-phase1]
+    paths:
+      - 'DeskBuddyV4/**'
+      - 'tests/v4_phase1.cpp'
+      - '.github/workflows/v4-phase1.yml'
+  pull_request:
+    paths:
+      - 'DeskBuddyV4/**'
+      - 'tests/v4_phase1.cpp'
+      - '.github/workflows/v4-phase1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  engine-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run state machine tests
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic tests/v4_phase1.cpp -o /tmp/deskbuddy-v4-tests
+          /tmp/deskbuddy-v4-tests
+  firmware-compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install ESP32 core and display libraries
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "Adafruit GFX Library" "Adafruit SSD1306"
+      - name: Compile V4 OLED sketch
+        run: arduino-cli compile --fqbn esp32:esp32:esp32 DeskBuddyV4

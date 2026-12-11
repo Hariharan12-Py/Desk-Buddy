@@ -1,5 +1,7 @@
 # DeskBuddy 🤖
 
+[![Firmware builds](https://github.com/Hariharan12-Py/Desk-Buddy/actions/workflows/firmware-build.yml/badge.svg?branch=main)](https://github.com/Hariharan12-Py/Desk-Buddy/actions/workflows/firmware-build.yml) [![Deploy simulator](https://github.com/Hariharan12-Py/Desk-Buddy/actions/workflows/deploy-simulator.yml/badge.svg?branch=main)](https://github.com/Hariharan12-Py/Desk-Buddy/actions/workflows/deploy-simulator.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **An interactive ESP32 / ESP8266 desk companion for studying, focus, and a little personality.**
 
 DeskBuddy combines expressive robot eyes, a local phone dashboard, a Pomodoro timer, a virtual pet, and optional physical reactions. You can also try **DeskBuddy V3 in a standalone browser simulator**, with no board required.
@@ -39,7 +41,9 @@ Try the V3 experience on a computer without an ESP board:
 - Clock, reminder, and display-page previews
 - Simulated servo/touch interactions and fullscreen mode
 
-**How to launch:** Download `simulator/index.html`, open it in Chrome or another modern browser, and use its **Full screen** button or `F11`. The HTML runs locally and offline.
+**Live GitHub Pages setup:** This repository includes a [simulator deployment workflow](.github/workflows/deploy-simulator.yml). A repository administrator must enable **Settings → Pages → Build and deployment → Source: GitHub Actions**, then run **Deploy DeskBuddy simulator** from the Actions tab (or push a change to `simulator/`). After a successful deployment, the simulator is expected at `https://hariharan12-py.github.io/Desk-Buddy/`. **That address is not claimed to be live until deployment succeeds.**
+
+**How to launch offline:** Download `simulator/index.html`, open it in Chrome or another modern browser, and use its **Full screen** button or `F11`. The HTML runs locally and offline.
 
 > GitHub's source-file viewer displays HTML as code. To interact with the simulator, **download and open the HTML file**. The simulator does not connect to your ESP32 or save data to the physical robot.
 
@@ -153,8 +157,10 @@ Desk-Buddy/
 ├── wokwi/
 │   └── diagram.json              # Starter virtual wiring reference
 ├── HARDWARE_GUIDE.md
+├── CHANGELOG.md
 ├── README.md
-└── LICENSE
+├── LICENSE
+└── .github/workflows/             # Firmware CI and simulator deployment
 ```
 
 ## 📚 Documentation
@@ -167,6 +173,16 @@ Desk-Buddy/
 | [School project report](docs/PROJECT_REPORT.md) | Project overview, architecture, algorithms and conclusions |
 | [V2 technical README](DeskBuddyV2/README.md) | V2 layout and configuration |
 | [Original hardware guide](HARDWARE_GUIDE.md) | Legacy hardware notes |
+| [Changelog](CHANGELOG.md) | Changes across firmware versions and recent repository updates |
+| [Release notes & validation](docs/RELEASE_NOTES.md) | Current release readiness, known limits and hardware test checklist |
+
+## 📷 Demo and verification
+
+The [interactive browser simulator](simulator/index.html) is available now for a software preview. **No physical hardware photos or demo video have been published or verified yet.** A real hardware demo and screenshots should be added only after the actual ESP board and display are tested. The [release validation checklist](docs/RELEASE_NOTES.md) tracks those steps.
+
+## 🏷️ Versioning and releases
+
+**V1, V2 and V3 are firmware folder versions, not published GitHub Releases.** See the [changelog](CHANGELOG.md) for changes and [release notes](docs/RELEASE_NOTES.md) for the remaining validation work. A stable tagged release will follow hardware verification.
 
 ## 🧪 Testing and limitations
 

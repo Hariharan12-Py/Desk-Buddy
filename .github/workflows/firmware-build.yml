@@ -1,8 +1,10 @@
-name: DeskBuddy V1 V2 V3 ESP32 builds
+name: DeskBuddy firmware compilation checks
 
 on:
   push:
     paths:
+      - 'DeskBuddy.ino'
+      - 'DeskBuddyUniversal/**'
       - 'DeskBuddyV1/**'
       - 'DeskBuddyV2/**'
       - 'DeskBuddyV3/**'
@@ -25,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [DeskBuddyV1, DeskBuddyV2, DeskBuddyV3]
+        version: [DeskBuddyV1, DeskBuddyV2, DeskBuddyV3, DeskBuddyUniversal]
     steps:
       - uses: actions/checkout@v4
       - uses: arduino/setup-arduino-cli@v2
@@ -36,11 +38,14 @@ jobs:
       - name: Install libraries
         run: |
           arduino-cli lib install "Adafruit GFX Library" "Adafruit SSD1306" "Adafruit SH110X" "Adafruit ST7735 and ST7789 Library" "LiquidCrystal I2C" "ESP32Servo"
+      - name: Compile universal firmware
+        if: matrix.version == 'DeskBuddyUniversal'
+        run: arduino-cli compile --fqbn esp32:esp32:esp32 DeskBuddyUniversal
       - name: Compile V1 (original)
         if: matrix.version == 'DeskBuddyV1'
         run: arduino-cli compile --fqbn esp32:esp32:esp32 DeskBuddyV1
       - name: Compile V2/V3 display modes
-        if: matrix.version != 'DeskBuddyV1'
+        if: matrix.version == 'DeskBuddyV2' || matrix.version == 'DeskBuddyV3'
         shell: bash
         run: |
           set -euo pipefail

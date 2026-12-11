@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeskBuddy V4 | Expression Lab</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#e9f9ff;background:#091323;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0}header{padding:20px max(20px,calc((100vw - 1100px)/2));background:#12223a;display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+h1{font-size:clamp(20px,3vw,30px);margin:0}p{color:#a8bfd0}a{color:#9deaf6}
+main{max-width:1100px;margin:auto;padding:22px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(290px,1fr);gap:20px}
+section{background:#14263e;border:1px solid #2b4562;border-radius:18px;padding:18px}h2{font-size:17px;margin:0 0 14px}
+canvas{width:100%;height:auto;display:block;border-radius:16px;background:#061121}
+button{font:inherit;background:#8de8f3;color:#09202d;border:0;border-radius:10px;padding:10px 13px;cursor:pointer;font-weight:650}
+button.secondary{background:#263d58;color:#e6f8ff}button.active{outline:2px solid #fff}button:focus-visible{outline:3px solid #ffda8a}
+.controls{display:flex;gap:9px;flex-wrap:wrap;margin:13px 0}label{display:block;margin:18px 0 6px}input{width:100%;accent-color:#8de8f3}
+small{color:#a9c2d2}output{color:#d4f8ff}#status{min-height:24px;color:#9deaf6}
+@media(max-width:760px){main{grid-template-columns:1fr}}:fullscreen main{max-width:1500px}
+</style></head>
+<body><header><div><h1>🤖 DeskBuddy V4 <small>Expression Lab</small></h1><small>Phase 1 • standalone browser preview • V3 preserved</small></div><button id="fullscreen" class="secondary">⛶ Fullscreen</button></header>
+<main>
+<section><h2>Live robot face</h2><canvas id="face" width="720" height="400" role="img" aria-label="Animated robot face"></canvas><p id="status" aria-live="polite">Ready</p>
+<h2>Eight expressions</h2><div class="controls" id="moods" role="group" aria-label="Choose expression"></div>
+<h2>Eye actions</h2><div class="controls"><button id="blink" class="secondary">Blink</button><button id="winkLeft" class="secondary">Left wink</button><button id="winkRight" class="secondary">Right wink</button><button id="reset" class="secondary">Reset face</button></div>
+</section>
+<section><h2>Animation settings</h2>
+<label for="speed">Animation speed: <output id="speedValue">1.0×</output></label><input id="speed" type="range" min="0.25" max="2" step="0.25" value="1">
+<label for="auto">Automatic blinking and glances</label><input id="auto" type="checkbox" checked aria-label="Automatic blinking and glances">
+<label for="gaze">Manual gaze X: <output id="gazeValue">0</output></label><input id="gaze" type="range" min="-1" max="1" step="0.1" value="0">
+<p>Automatic mode uses the V4 Phase 1 timing rules. Manual blinks temporarily override the automatic animation for preview purposes.</p>
+<h2>Live diagnostics</h2><p id="diagnostics" aria-live="off">Loading...</p>
+<p><strong>Scope:</strong> Expression preview only. No ESP32 connection, clock, Pomodoro, virtual pet, or Wi-Fi configuration in this V4 Phase 1 page.</p>
+<p><a href="../index.html">Open the original V3 simulator</a></p>
+</section></main>
+<script src="./engine.js"></script>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),c=$('face'),g=c.getContext('2d'),Engine=DeskBuddyV4.Engine;
+const engine=new Engine(0);let virtual=0,last=performance.now(),speed=1,auto=true,manual=null,manualUntil=0;
+let sample=500;const moods=DeskBuddyV4.MOODS;
+const moodLabels={normal:'😐 Normal',happy:'😊 Happy',angry:'😠 Angry',surprised:'😲 Surprised',sleepy:'😴 Sleepy',love:'💗 Love',confused:'🤨 Confused',excited:'🤩 Excited'};
+function choose(m){engine.setMood(m);document.querySelectorAll('[data-mood]').forEach(b=>b.classList.toggle('active',b.dataset.mood===m));$('status').textContent='Expression: '+m}
+moods.forEach(m=>{const b=document.createElement('button');b.className='secondary';b.dataset.mood=m;b.textContent=moodLabels[m];b.onclick=()=>choose(m);$('moods').append(b)});
+choose('happy');
+$('speed').oninput=()=>{speed=Number($('speed').value);$('speedValue').textContent=speed.toFixed(2)+'×'};
+$('auto').onchange=()=>{auto=$('auto').checked;$('status').textContent=auto?'Automatic eye motion enabled':'Automatic eye motion paused'};
+$('gaze').oninput=()=>{$('gazeValue').textContent=$('gaze').value};
+function trigger(which){manual=which;manualUntil=virtual+(which==='both'?180:260);$('status').textContent=which==='both'?'Manual blink':which+' wink'}
+$('blink').onclick=()=>trigger('both');$('winkLeft').onclick=()=>trigger('left');$('winkRight').onclick=()=>trigger('right');
+$('reset').onclick=()=>{virtual=0;engine.reset(0);manual=null;sample=500;$('gaze').value=0;$('gazeValue').textContent='0';choose('happy')};
+$('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.()};
+function draw(f){
+ g.clearRect(0,0,c.width,c.height);
+ g.fillStyle='#071426';g.fillRect(0,0,c.width,c.height);
+ const manualActive=manual&&virtual<manualUntil;const blink=manualActive?manual:f.blink;
+ const eyeOpen=manualActive?Math.max(.04,Math.abs((manualUntil-virtual)/(manual==='both'?180:260)*2-1)*f.openness):f.openness;
+ const gx=auto?f.gazeX:Number($('gaze').value),gy=auto?f.gazeY:0;
+ g.fillStyle='#90edfa';g.strokeStyle='#90edfa';
+ for(let i=0;i<2;i++){
+  const cx=i===0?225:495,closed=blink==='both'||(blink==='left'&&i===0)||(blink==='right'&&i===1);
+  const openness=closed?eyeOpen:f.mood==='sleepy'?f.openness:1;
+  const w=f.mood==='surprised'?65:100,h=Math.max(6,115*openness);
+  const x=cx-w/2+gx*16,y=155-h/2+gy*11;
+  g.beginPath();g.roundRect(x,y,w,h,Math.min(26,h/2));g.fill();
+ }
+ g.lineWidth=9;g.lineCap='round';g.beginPath();
+ const mid=280,delta=f.smile*25;
+ if(f.mood==='surprised'){g.arc(360,mid,18,0,Math.PI*2)}
+ else{g.moveTo(315,mid-delta);g.quadraticCurveTo(360,mid+delta*1.8,405,mid-delta)}
+ g.stroke();
+}
+function frame(now){
+ const dt=Math.min(100,Math.max(0,now-last));last=now;
+ if(auto)virtual+=dt*speed;
+ const t=(Math.floor(virtual)>>>0);
+ // Seeded deterministic sample changes once every 1.2 virtual seconds.
+ sample=((Math.floor(virtual/1200)*73+500)%1000);
+ const f=engine.update(t,sample);
+ if(!auto){f.blink='none';f.gazeX=Number($('gaze').value);f.gazeY=0}
+ if(manual&&virtual>=manualUntil)manual=null;
+ draw(f);
+ $('diagnostics').textContent='Mood: '+f.mood+' | Eyes: '+(manual||f.blink)+' | Gaze: '+f.gazeX.toFixed(2)+', '+f.gazeY.toFixed(2)+' | Openness: '+f.openness.toFixed(2);
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script></body></html>

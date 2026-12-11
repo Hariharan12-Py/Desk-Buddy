@@ -21,5 +21,6 @@ assert.equal(wrap.update(2600,0).blink,'both');
 assert.equal(wrap.update(2800,0).blink,'none');
 const html=fs.readFileSync(path.join(__dirname,'../simulator/v4/index.html'),'utf8');
 for(const id of ['face','moods','blink','winkLeft','winkRight','speed','auto','gaze','diagnostics'])assert.match(html,new RegExp('id="'+id+'"'));
-assert.match(html,/src="\.\/engine\.js"/);
+assert.match(html,/const MOODS=/);
+assert.doesNotMatch(html,/<script src=/);
 console.log('V4 browser engine and simulator smoke tests passed');

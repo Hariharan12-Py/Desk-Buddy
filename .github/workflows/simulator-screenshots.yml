@@ -1,0 +1,39 @@
+name: Capture simulator screenshots
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'simulator/index.html'
+      - 'scripts/capture_simulator.py'
+      - '.github/workflows/simulator-screenshots.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright and Chromium
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Capture desktop and mobile screenshots
+        run: python scripts/capture_simulator.py
+      - name: Commit screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots/simulator-desktop.png docs/screenshots/simulator-mobile.png
+          if git diff --cached --quiet; then
+            echo "Screenshots unchanged"
+          else
+            git commit -m "docs: refresh simulator desktop and mobile screenshots"
+            git push
+          fi

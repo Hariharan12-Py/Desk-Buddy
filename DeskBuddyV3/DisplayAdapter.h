@@ -58,6 +58,21 @@ LiquidCrystal_I2C dbScreen(LCD_ADDRESS,LCD_COLS,LCD_ROWS);
 
 bool dbReady=false;
 int selectedPage=-1; // -1 = auto cycle; 0 face, 1 clock, 2 timer, 3 pet
+// Shared physical-display eye animation: mostly both-eye blinks, sometimes a wink.
+// 0 = open, 1 = both closed, 2 = left closed, 3 = right closed.
+uint8_t dbEyeAction=0;
+unsigned long dbNextEyeAction=2500UL,dbEyeActionUntil=0;
+void dbUpdateEyes(){
+ unsigned long now=millis();
+ if((long)(now-dbNextEyeAction)>=0){
+  uint8_t roll=(uint8_t)random(100);
+  dbEyeAction=roll<65?1:(roll<83?2:3);
+  dbEyeActionUntil=now+(dbEyeAction==1?140UL:260UL);
+  dbNextEyeAction=now+2800UL+(unsigned long)random(2600);
+ }
+ if((long)(now-dbEyeActionUntil)>=0)dbEyeAction=0;
+}
+
 void displaySetup(){
 #if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2 || DISPLAY_TYPE == 5
  Wire.begin(DB_SDA,DB_SCL);
@@ -85,10 +100,12 @@ void dbText(int x,int y,String s,uint16_t color,int size=1){
 void dbFace(int w,int h,uint16_t fg){
  int y=h/2-6, a=w/3, b=2*w/3;
  int eyeW=max(6,w/11),eyeH=max(9,h/5);
- bool blink=(mood=="sleepy"||millis()%3900UL<140UL);
+ // Update once per display frame, not separately for each eye.
+ dbUpdateEyes();
  for(int i=0;i<2;i++){
   int x=i?b:a;
-  if(blink)dbScreen.fillRoundRect(x-eyeW,y,eyeW*2,3,1,fg);
+  bool closed=mood=="sleepy"||dbEyeAction==1||(dbEyeAction==2&&i==0)||(dbEyeAction==3&&i==1);
+  if(closed)dbScreen.fillRoundRect(x-eyeW,y,eyeW*2,3,1,fg);
   else if(mood=="surprised")dbScreen.fillRoundRect(x-eyeW/2,y-eyeH,eyeW,eyeH*2,eyeW/2,fg);
   else if(mood=="love"){
    dbScreen.fillCircle(x-eyeW/2,y-eyeH/3,eyeW/2,fg);
@@ -149,7 +166,15 @@ void displayLoop(){
  static int lastPage=-1;
  if(page!=lastPage){dbScreen.clear();lastPage=page;}
  dbScreen.setCursor(0,0);
- if(page==0){dbScreen.print("Buddy: ");dbScreen.print(mood);}
+ if(page==0){
+  dbUpdateEyes();
+  dbScreen.print("Buddy: ");dbScreen.print(mood);
+  dbScreen.setCursor(0,1);
+  if(mood=="sleepy"||dbEyeAction==1)dbScreen.print("Eyes: blink");
+  else if(dbEyeAction==2)dbScreen.print("Eyes: left wink");
+  else if(dbEyeAction==3)dbScreen.print("Eyes: right wink");
+  else dbScreen.print("Eyes: open      ");
+ }
  if(page==1){dbScreen.print("Clock");dbScreen.setCursor(0,1);dbScreen.print(timeText);}
  if(page==2){dbScreen.print(workPhase?"Focus":"Break");dbScreen.setCursor(0,1);dbScreen.print(timerText);}
  if(page==3){dbScreen.print("Pet H:");dbScreen.print(happiness);dbScreen.setCursor(0,1);dbScreen.print("Energy:");dbScreen.print(energy);}

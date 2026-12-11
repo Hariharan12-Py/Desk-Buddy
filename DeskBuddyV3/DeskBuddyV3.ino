@@ -146,15 +146,14 @@ unsigned long interval=250UL;
 if((selectedPage<0?(int)((millis()/4000UL)%4):selectedPage)==0)interval=40UL;
 #endif
 if(millis()-lastDisplay>=interval){lastDisplay=millis();displayLoop();}unsigned long now=millis();
-if(running && now-phaseStart>=phaseDuration){
-  // Preserve excess elapsed time rather than silently extending a session.
-  unsigned long elapsed=now-phaseStart;
-  unsigned long carry=elapsed-phaseDuration;
+// Catch up every completed focus/break phase after a delayed loop iteration.
+// Unsigned millis subtraction also handles the normal millis rollover.
+while(running && (unsigned long)(now-phaseStart)>=phaseDuration){
+  phaseStart+=phaseDuration;
   if(workPhase){completedFocus++;happiness=min(100,happiness+3);buddyMessage="Focus complete! Nice work.";saveBuddy();}
   else buddyMessage="Break over. You got this!";
   workPhase=!workPhase;
   phaseDuration=workPhase?25UL*60000UL:5UL*60000UL;
-  phaseStart=now-(carry%phaseDuration);
   phaseAlert=true;alertId++;
   mood=workPhase?"happy":"surprised";
 }

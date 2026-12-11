@@ -68,7 +68,7 @@ function draw(f){
 }
 function frame(now){
  const dt=Math.min(100,Math.max(0,now-last));last=now;
- if(auto)virtual+=dt*speed;
+ virtual+=dt*speed; // Keep manual blink durations and expression easing active when auto mode is off.
  const t=(Math.floor(virtual)>>>0);
  // Seeded deterministic sample changes once every 1.2 virtual seconds.
  sample=((Math.floor(virtual/1200)*73+500)%1000);

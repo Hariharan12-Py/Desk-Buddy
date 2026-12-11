@@ -80,6 +80,10 @@ String reminderText="";
 int petHappiness=70, petEnergy=80;
 unsigned long petTick=0;
 unsigned long clockEpoch=0, clockSetAt=0; // set from phone; lost on reset
+// Shared state must be declared before dashboard handlers use it.
+String mood="happy";
+unsigned long lastInteraction=0;
+void render();
 String jsonState(){
  unsigned long now=millis();
  unsigned long left=focusRunning ? ((now-focusStarted>=focusDuration)?0:(focusDuration-(now-focusStarted))/1000UL) : focusDuration/1000UL;
@@ -112,8 +116,7 @@ void handleAction(){
 #endif
 const char* apName="DeskBuddy-Robot";
 const char* apPass="buddy1234";
-String mood="happy";
-unsigned long lastInteraction=0,lastRender=0;
+unsigned long lastRender=0;
 bool screenOK=false;
 const char page[] PROGMEM=R"HTML(
 <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">

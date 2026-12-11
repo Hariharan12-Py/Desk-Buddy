@@ -47,6 +47,20 @@ Try the V3 experience on a computer without an ESP board:
 
 > GitHub's source-file viewer displays HTML as code. To interact with the simulator, **download and open the HTML file**. The simulator does not connect to your ESP32 or save data to the physical robot.
 
+### 📸 Simulator screenshots
+
+Real browser captures of the standalone V3 simulator, generated automatically with Chromium and Playwright:
+
+**Desktop dashboard**
+
+![DeskBuddy V3 simulator desktop dashboard](docs/screenshots/simulator-desktop.png)
+
+**Mobile layout**
+
+![DeskBuddy V3 simulator mobile layout](docs/screenshots/simulator-mobile.png)
+
+The images are generated from the actual `simulator/index.html` in [the screenshot workflow](.github/workflows/simulator-screenshots.yml). They are simulator previews, **not photographs of physical hardware**.
+
 ## 📦 Firmware versions
 
 Each version lives in its **own Arduino sketch folder**. Do not mix sketches or adapter headers between versions.
@@ -178,7 +192,7 @@ Desk-Buddy/
 
 ## 📷 Demo and verification
 
-The [interactive browser simulator](simulator/index.html) is available now for a software preview. **No physical hardware photos or demo video have been published or verified yet.** A real hardware demo and screenshots should be added only after the actual ESP board and display are tested. The [release validation checklist](docs/RELEASE_NOTES.md) tracks those steps.
+The [interactive browser simulator](simulator/index.html) is available now for a software preview. **No physical hardware photos or demo video have been published or verified yet.** The screenshots above show the browser simulator only. A real hardware demo and screenshots should be added only after the actual ESP board and display are tested. The [release validation checklist](docs/RELEASE_NOTES.md) tracks those steps.
 
 ## 🏷️ Versioning and releases
 

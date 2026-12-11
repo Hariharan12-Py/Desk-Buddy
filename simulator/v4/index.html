@@ -17,7 +17,7 @@ small{color:#a9c2d2}output{color:#d4f8ff}#status{min-height:24px;color:#9deaf6}
 <body><header><div><h1>🤖 DeskBuddy V4 <small>Expression Lab</small></h1><small>Phase 1 • standalone browser preview • V3 preserved</small></div><button id="fullscreen" class="secondary">⛶ Fullscreen</button></header>
 <main>
 <section><h2>Live robot face</h2><canvas id="face" width="720" height="400" role="img" aria-label="Animated robot face"></canvas><p id="status" aria-live="polite">Ready</p>
-<h2>Eight expressions</h2><div class="controls" id="moods" role="group" aria-label="Choose expression"></div>
+<h2>Eight expressions</h2><div class="controls" id="moods" role="group" aria-label="Choose expression"><button data-mood="normal" class="secondary">😐 Normal</button><button data-mood="happy" class="secondary">😊 Happy</button><button data-mood="angry" class="secondary">😠 Angry</button><button data-mood="surprised" class="secondary">😲 Surprised</button><button data-mood="sleepy" class="secondary">😴 Sleepy</button><button data-mood="love" class="secondary">💗 Love</button><button data-mood="confused" class="secondary">🤨 Confused</button><button data-mood="excited" class="secondary">🤩 Excited</button></div>
 <h2>Eye actions</h2><div class="controls"><button id="blink" class="secondary">Blink</button><button id="winkLeft" class="secondary">Left wink</button><button id="winkRight" class="secondary">Right wink</button><button id="reset" class="secondary">Reset face</button></div>
 </section>
 <section><h2>Animation settings</h2>
@@ -30,6 +30,7 @@ small{color:#a9c2d2}output{color:#d4f8ff}#status{min-height:24px;color:#9deaf6}
 <p><a href="../index.html">Open the original V3 simulator</a></p>
 </section></main>
 <script>
+window.addEventListener("error",function(ev){const el=document.getElementById("status");if(el)el.textContent="JavaScript error: "+ev.message+" (line "+ev.lineno+")";const d=document.getElementById("diagnostics");if(d)d.textContent="Startup failed. Check Chrome Console (F12).";});
 /* DeskBuddy V4 Phase 1 browser counterpart to ExpressionEngine.h.
    Pure, deterministic logic: pass time in milliseconds and a random sample 0..999. */
 (function(root,factory){
@@ -93,7 +94,7 @@ const engine=new Engine(0);let virtual=0,last=performance.now(),speed=1,auto=tru
 let sample=500;const moods=DeskBuddyV4.MOODS;
 const moodLabels={normal:'😐 Normal',happy:'😊 Happy',angry:'😠 Angry',surprised:'😲 Surprised',sleepy:'😴 Sleepy',love:'💗 Love',confused:'🤨 Confused',excited:'🤩 Excited'};
 function choose(m){engine.setMood(m);document.querySelectorAll('[data-mood]').forEach(b=>b.classList.toggle('active',b.dataset.mood===m));$('status').textContent='Expression: '+m}
-moods.forEach(m=>{const b=document.createElement('button');b.className='secondary';b.dataset.mood=m;b.textContent=moodLabels[m];b.onclick=()=>choose(m);$('moods').append(b)});
+document.querySelectorAll('[data-mood]').forEach(b=>{b.onclick=()=>choose(b.dataset.mood)});
 choose('happy');
 $('speed').oninput=()=>{speed=Number($('speed').value);$('speedValue').textContent=speed.toFixed(2)+'×'};
 $('auto').onchange=()=>{auto=$('auto').checked;$('status').textContent=auto?'Automatic eye motion enabled':'Automatic eye motion paused'};
@@ -135,6 +136,6 @@ function frame(now){
  $('diagnostics').textContent='Mood: '+f.mood+' | Eyes: '+(manual||f.blink)+' | Gaze: '+f.gazeX.toFixed(2)+', '+f.gazeY.toFixed(2)+' | Openness: '+f.openness.toFixed(2);
  requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+try{frame(performance.now());$('status').textContent='V4 preview running';}catch(err){$('status').textContent='Startup error: '+err.message;throw err;}
 })();
 </script></body></html>

@@ -35,5 +35,6 @@ jobs:
             echo "Screenshots unchanged"
           else
             git commit -m "docs: refresh simulator desktop and mobile screenshots"
+            git pull --rebase origin main
             git push
           fi

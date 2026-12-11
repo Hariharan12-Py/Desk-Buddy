@@ -85,7 +85,6 @@ window.addEventListener("error",function(ev){const el=document.getElementById("s
   }
   return {MOODS,Engine};
 });
-
 </script>
 <script>
 (()=>{'use strict';
@@ -106,8 +105,8 @@ $('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscre
 function draw(f){
  g.clearRect(0,0,c.width,c.height);
  g.fillStyle='#071426';g.fillRect(0,0,c.width,c.height);
- const manualActive=manual&&virtual<manualUntil;const blink=manualActive?manual:f.blink;
- const eyeOpen=manualActive?Math.max(.04,Math.abs((manualUntil-virtual)/(manual==='both'?180:260)*2-1)*f.openness):f.openness;
+ const manualActive=manual!==null&&virtual<manualUntil;const blink=manualActive?manual:f.blink;
+ const eyeOpen=manualActive?Math.max(.04,Math.abs(2*(1-(manualUntil-virtual)/(manual==='both'?180:260))-1)*f.openness):f.openness;
  const gx=auto?f.gazeX:Number($('gaze').value),gy=auto?f.gazeY:0;
  g.fillStyle='#90edfa';g.strokeStyle='#90edfa';
  for(let i=0;i<2;i++){

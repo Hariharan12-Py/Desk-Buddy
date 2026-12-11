@@ -13,6 +13,25 @@ with sync_playwright() as pw:
     desktop.wait_for_timeout(900)
     desktop.screenshot(path=str(out / "simulator-desktop.png"), full_page=True, animations="disabled")
 
+
+    # Smoke-test interactive controls and timer formatting.
+    assert desktop.locator("#timer").inner_text() == "25:00"
+    desktop.locator("#start").click()
+    desktop.wait_for_timeout(1300)
+    timer_value = desktop.locator("#timer").inner_text()
+    assert timer_value != "25:00" and timer_value.count(":") == 1 and "." not in timer_value, timer_value
+    desktop.locator("#pause").click()
+    desktop.locator("#resetTimer").click()
+    assert desktop.locator("#timer").inner_text() == "25:00"
+    desktop.locator('[data-page="Timer"]').click()
+    assert "active" in (desktop.locator('[data-page="Timer"]').get_attribute("class") or "")
+    desktop.locator('[data-mood="sleepy"]').click()
+    assert "active" in (desktop.locator('[data-mood="sleepy"]').get_attribute("class") or "")
+    desktop.locator("#play").click()
+    assert desktop.locator("#happyNum").inner_text() == "80"
+    desktop.locator("#sync").click()
+    assert desktop.locator("#notice").inner_text() == "Clock synced from computer"
+
     mobile = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1, is_mobile=True, has_touch=True)
     mobile.set_content(html, wait_until="load")
     mobile.wait_for_timeout(900)

@@ -2,7 +2,7 @@
 /*
  Optional hardware extension for DeskBuddyV3.ino.
  Enable by changing ENABLE_HARDWARE_EXTRAS to 1 in DeskBuddyV3.ino.
- Parts: one small servo, one push-button or active-low digital touch module,
+ Parts: optional servo, one TTP223 digital touch module,
  and one ACTIVE buzzer (not a speaker).
  TTP223 modules commonly output HIGH when touched. Set TOUCH_ACTIVE_LEVEL to LOW
  only if your particular sensor is configured for active-low output.
@@ -12,7 +12,7 @@
 */
 #if ENABLE_HARDWARE_EXTRAS
 #ifndef ENABLE_SERVO
-#define ENABLE_SERVO 1
+#define ENABLE_SERVO 0 // No servo in the default V3 hardware build
 #endif
 #ifndef ENABLE_TOUCH
 #define ENABLE_TOUCH 1

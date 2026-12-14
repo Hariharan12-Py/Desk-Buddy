@@ -100,8 +100,7 @@ void dbText(int x,int y,String s,uint16_t color,int size=1){
 void dbFace(int w,int h,uint16_t fg){
  int y=h/2-6, a=w/3, b=2*w/3;
  int eyeW=max(6,w/11),eyeH=max(9,h/5);
- // Update once per display frame, not separately for each eye.
- dbUpdateEyes();
+ // Eye state is updated by displayLoop before rendering.
  for(int i=0;i<2;i++){
   int x=i?b:a;
   bool closed=mood=="sleepy"||dbEyeAction==1||(dbEyeAction==2&&i==0)||(dbEyeAction==3&&i==1);
@@ -139,6 +138,18 @@ void displayLoop(){
   char t[9];snprintf(t,sizeof(t),"%02lu:%02lu:%02lu",s/3600UL,(s/60UL)%60UL,s%60UL);
   timeText=String(t);
  }
+#if DISPLAY_TYPE >= 1 && DISPLAY_TYPE <= 4
+ // Redraw only when visible content changes. Avoid clearing the TFT every 40 ms.
+ if(page==0)dbUpdateEyes();
+ static String lastFrame="";
+ String frame=String(page)+":";
+ if(page==0)frame+=mood+":"+String(dbEyeAction);
+ else if(page==1)frame+=timeText;
+ else if(page==2)frame+=String(workPhase)+":"+timerText;
+ else frame+=String(happiness)+":"+String(energy);
+ if(frame==lastFrame)return;
+ lastFrame=frame;
+#endif
 #if DISPLAY_TYPE >= 1 && DISPLAY_TYPE <= 4
  uint16_t fg=0xFFFF;
  #if DISPLAY_TYPE >= 3

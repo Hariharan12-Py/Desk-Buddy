@@ -6,13 +6,13 @@
  and keep HardwareExtras.h in this sketch folder.
  Display-specific firmware remains in DeskBuddyUniversal/.
 */
-#define ENABLE_HARDWARE_EXTRAS 0
-#define ENABLE_SERVO 1
+#define ENABLE_HARDWARE_EXTRAS 1
+#define ENABLE_SERVO 0
 #define ENABLE_TOUCH 1
 #define ENABLE_BUZZER 1
 // Select display: 0=browser, 1=SSD1306, 2=SH1106, 3=ST7735,
 // 4=ST7789 (240x240), 5=I2C character LCD.
-#define DISPLAY_TYPE 1
+#define DISPLAY_TYPE 4
 #define OLED_ADDRESS 0x3C
 #define LCD_ADDRESS 0x27
 #define LCD_COLS 16

@@ -121,6 +121,68 @@ void dbFace(int w,int h,uint16_t fg){
  }else if(mood=="surprised")dbScreen.drawCircle(w/2,mouth,4,fg);
  else dbScreen.drawFastHLine(w/2-9,mouth,18,fg);
 }
+#if DISPLAY_TYPE == 4
+// Expressive Buddy: ST7789-specific face, inspired by the V3 browser simulator.
+// Only the face area is repainted, rather than clearing the full screen.
+void dbTftExpressiveFace(){
+ static unsigned long lastDraw=0;
+ static int oldX=0,oldY=0;
+ static uint8_t oldEye=255;
+ static String oldMood="";
+ unsigned long now=millis();
+ if(now-lastDraw<55UL)return;
+ lastDraw=now;
+ // Slow, smooth eye drift using small increments. Blink/wink state remains shared.
+ int gx=(int)(5.0f*sin((float)now/1550.0f)+3.0f*sin((float)now/3900.0f));
+ int gy=(int)(3.0f*sin((float)now/2100.0f));
+ if(gx==oldX&&gy==oldY&&oldEye==dbEyeAction&&oldMood==mood)return;
+ oldX=gx;oldY=gy;oldEye=dbEyeAction;oldMood=mood;
+ const uint16_t cyan=0x07FF,soft=0x6FFF,dim=0x02D7;
+ // The screen is 240x240. This region contains only the face.
+ dbScreen.fillRect(15,52,210,148,ST77XX_BLACK);
+ for(int i=0;i<2;i++){
+  int cx=(i==0?78:162)+gx;
+  int cy=110+gy;
+  bool closed=mood=="sleepy"||dbEyeAction==1||(dbEyeAction==2&&i==0)||(dbEyeAction==3&&i==1);
+  if(closed){
+   dbScreen.fillRoundRect(cx-25,cy,50,5,2,cyan);
+  }else if(mood=="love"){
+   // Compact, rounded heart eyes (not the old triangle design).
+   dbScreen.fillCircle(cx-11,cy-8,13,cyan);
+   dbScreen.fillCircle(cx+11,cy-8,13,cyan);
+   dbScreen.fillTriangle(cx-24,cy-2,cx+24,cy-2,cx,cy+26,cyan);
+  }else if(mood=="angry"){
+   dbScreen.fillRoundRect(cx-25,cy-29,50,62,17,cyan);
+   dbScreen.fillTriangle(cx-26,cy-29,cx+26,cy-29,cx+(i==0?26:-26),cy-10,ST77XX_BLACK);
+  }else{
+   int eyeH=mood=="happy"?49:mood=="surprised"?75:65;
+   int eyeW=mood=="surprised"?37:50;
+   dbScreen.fillRoundRect(cx-eyeW/2,cy-eyeH/2,eyeW,eyeH,eyeW/3,cyan);
+   // A subtle highlight adds depth without expensive alpha blending.
+   dbScreen.drawFastVLine(cx-eyeW/2+4,cy-eyeH/2+12,max(2,eyeH-24),soft);
+  }
+ }
+ int mx=120,my=178;
+ if(mood=="happy"||mood=="love"){
+  for(int dx=-18;dx<=18;dx+=2){
+   int y=my+7-(dx*dx)/50;
+   dbScreen.fillCircle(mx+dx,y,2,cyan);
+  }
+ }else if(mood=="surprised"){
+  dbScreen.drawCircle(mx,my,9,cyan);
+  dbScreen.drawCircle(mx,my,8,dim);
+ }else if(mood=="angry"){
+  dbScreen.drawLine(mx-16,my+6,mx,my-2,cyan);
+  dbScreen.drawLine(mx,my-2,mx+16,my+6,cyan);
+ }else if(mood=="sleepy"){
+  dbScreen.drawFastHLine(mx-14,my,28,dim);
+ }else{
+  dbScreen.drawLine(mx-13,my,mx,my+3,cyan);
+  dbScreen.drawLine(mx,my+3,mx+13,my,cyan);
+ }
+}
+#endif
+
 #endif
 void displayLoop(){
 #if DISPLAY_TYPE == 0
@@ -129,6 +191,19 @@ void displayLoop(){
  if(!dbReady)return;
  // Rotate face, clock, timer and virtual-pet pages every 4 seconds.
  int page=selectedPage<0?(int)((millis()/4000UL)%4):selectedPage;
+#if DISPLAY_TYPE == 4
+ // Dedicated 240x240 Expressive Buddy renderer, updated independently of text pages.
+ static int dbLastPhysicalPage=-1;
+ if(page!=dbLastPhysicalPage){
+  dbScreen.fillScreen(ST77XX_BLACK);
+  dbLastPhysicalPage=page;
+ }
+ if(page==0){
+  dbUpdateEyes();
+  dbTftExpressiveFace();
+  return;
+ }
+#endif
  unsigned long remain=phaseDuration;
  if(running){unsigned long elapsed=millis()-phaseStart;remain=elapsed>=phaseDuration?0:phaseDuration-elapsed;}
  String timerText=fmtTime((remain+999UL)/1000UL);

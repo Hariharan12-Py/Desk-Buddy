@@ -4,6 +4,8 @@
  Enable by changing ENABLE_HARDWARE_EXTRAS to 1 in DeskBuddyV3.ino.
  Parts: one small servo, one push-button or active-low digital touch module,
  and one ACTIVE buzzer (not a speaker).
+ TTP223 modules commonly output HIGH when touched. Set TOUCH_ACTIVE_LEVEL to LOW
+ only if your particular sensor is configured for active-low output.
  IMPORTANT: Power the servo from a suitable separate regulated supply,
  not directly from an ESP GPIO; connect grounds together.
  Confirm pins against your exact board pinout before wiring.
@@ -50,15 +52,17 @@
 #define BUZZER_PIN 13 // D7
 #endif
 
+#define TOUCH_ACTIVE_LEVEL HIGH
 #if ENABLE_SERVO
 Servo head;
 #endif
 unsigned long lastMove=0,lastPress=0,beepUntil=0;
-bool lastButton=HIGH;
+bool lastButton=false;
 int headAngle=90;
 void extrasSetup(){
 #if ENABLE_TOUCH
-pinMode(TOUCH_PIN,INPUT_PULLUP);
+pinMode(TOUCH_PIN,INPUT);
+lastButton=(digitalRead(TOUCH_PIN)==TOUCH_ACTIVE_LEVEL);
 #endif
 #if ENABLE_BUZZER
 pinMode(BUZZER_PIN,OUTPUT);
@@ -77,8 +81,8 @@ head.write(90);
 void extrasLoop(){
 unsigned long t=millis();
 #if ENABLE_TOUCH
-bool pressed=digitalRead(TOUCH_PIN)==LOW;
-if(pressed && lastButton==HIGH && t-lastPress>250UL){
+bool pressed=digitalRead(TOUCH_PIN)==TOUCH_ACTIVE_LEVEL;
+if(pressed && !lastButton && t-lastPress>250UL){
  lastPress=t;mood="happy";happiness=min(100,happiness+5);
  #if ENABLE_BUZZER
  digitalWrite(BUZZER_PIN,HIGH);beepUntil=t+110UL;

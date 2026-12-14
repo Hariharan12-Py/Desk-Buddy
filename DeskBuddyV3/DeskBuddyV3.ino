@@ -2,9 +2,8 @@
  DeskBuddy v3 - no additional sensors required.
  Supported: ESP32 family and ESP8266. WiFi phone dashboard.
  Time: synced from phone browser, no internet or RTC required.
- To add servo, button/touch and buzzer: set ENABLE_HARDWARE_EXTRAS 1
- and keep HardwareExtras.h in this sketch folder.
- Display-specific firmware remains in DeskBuddyUniversal/.
+ V3 hardware: ST7789 240x240 TFT, TTP223 touch and active buzzer.
+ Optional hardware code lives in HardwareExtras.h; no servo is required.
 */
 #define ENABLE_HARDWARE_EXTRAS 1
 #define ENABLE_SERVO 0
@@ -123,8 +122,8 @@ server.on("/display",HTTP_GET,[](){
  respond("Display: "+p);
 });
 server.on("/mood",HTTP_GET,[](){String v=server.arg("value");if(v=="happy"||v=="normal"||v=="angry"||v=="surprised"||v=="sleepy"||v=="love"){mood=v;respond("Mood: "+v);}else server.send(400,"text/plain","Unknown mood");});
-server.on("/clock",HTTP_GET,[](){clockSeconds=(unsigned long)server.arg("seconds").toInt()%86400UL;clockSetMillis=millis();clockReady=true;reminderTriggered=false;respond("Clock synced");});
-server.on("/timer",HTTP_GET,[](){String a=server.arg("action");if(a=="start"){if(!running){running=true;phaseStart=millis();phaseAlert=false;}}else if(a=="pause"){if(running){unsigned long elapsed=millis()-phaseStart;phaseDuration=(elapsed>=phaseDuration)?1000UL:phaseDuration-elapsed;}running=false;}else if(a=="reset"){running=false;workPhase=true;phaseDuration=25UL*60000UL;phaseAlert=false;}respond("Timer: "+a);});
+server.on("/clock",HTTP_GET,[](){clockSeconds=(unsigned long)server.arg("seconds").toInt()%86400UL;clockSetMillis=millis();clockReady=true;respond("Clock synced");});
+server.on("/timer",HTTP_GET,[](){String a=server.arg("action");if(a=="start"){if(!running){running=true;phaseStart=millis();phaseAlert=false;}}else if(a=="pause"){if(running){unsigned long elapsed=millis()-phaseStart;phaseDuration=(elapsed>=phaseDuration)?0UL:phaseDuration-elapsed;}running=false;}else if(a=="reset"){running=false;workPhase=true;phaseDuration=25UL*60000UL;phaseAlert=false;}respond("Timer: "+a);});
 server.on("/pet",HTTP_GET,[](){String a=server.arg("action");if(a=="play"){happiness=min(100,happiness+10);energy=max(0,energy-5);mood="happy";buddyMessage="Play time!";}else if(a=="rest"){energy=min(100,energy+15);mood="sleepy";buddyMessage="Recharge time."; }else if(a=="care"){happiness=min(100,happiness+5);energy=min(100,energy+5);buddyMessage="Thanks for caring!";}saveBuddy();respond("Pet: "+a);});
 server.on("/reminder",HTTP_GET,[](){int m=server.arg("minute").toInt();if(m<0||m>=1440){server.send(400,"text/plain","Invalid time");return;}reminderMinute=m;reminderText=server.arg("text");reminderTriggered=false;reminderId++;saveBuddy();respond("Reminder saved");});
 server.on("/state",HTTP_GET,[](){

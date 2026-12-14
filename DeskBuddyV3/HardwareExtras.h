@@ -6,8 +6,7 @@
  and one ACTIVE buzzer (not a speaker).
  TTP223 modules commonly output HIGH when touched. Set TOUCH_ACTIVE_LEVEL to LOW
  only if your particular sensor is configured for active-low output.
- IMPORTANT: Power the servo from a suitable separate regulated supply,
- not directly from an ESP GPIO; connect grounds together.
+ Optional servo support is compiled only when ENABLE_SERVO is explicitly 1.
  Confirm pins against your exact board pinout before wiring.
 */
 #if ENABLE_HARDWARE_EXTRAS
@@ -56,9 +55,12 @@
 #if ENABLE_SERVO
 Servo head;
 #endif
-unsigned long lastMove=0,lastPress=0,beepUntil=0;
+unsigned long lastPress=0,beepUntil=0;
 bool lastButton=false;
+#if ENABLE_SERVO
+unsigned long lastMove=0;
 int headAngle=90;
+#endif
 void extrasSetup(){
 #if ENABLE_TOUCH
 pinMode(TOUCH_PIN,INPUT);

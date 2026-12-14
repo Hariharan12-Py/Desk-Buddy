@@ -55,7 +55,9 @@
 #if ENABLE_SERVO
 Servo head;
 #endif
-unsigned long lastPress=0,beepUntil=0;
+unsigned long lastPress=0,beepUntil=0,secondBeepAt=0,touchMoodUntil=0;
+String moodBeforeTouch="happy";
+uint8_t touchTapCount=0;
 bool lastButton=false;
 #if ENABLE_SERVO
 unsigned long lastMove=0;
@@ -85,15 +87,32 @@ unsigned long t=millis();
 #if ENABLE_TOUCH
 bool pressed=digitalRead(TOUCH_PIN)==TOUCH_ACTIVE_LEVEL;
 if(pressed && !lastButton && t-lastPress>250UL){
- lastPress=t;mood="happy";happiness=min(100,happiness+5);
+ lastPress=t;
+ if(!touchMoodUntil || (long)(t-touchMoodUntil)>=0){
+  moodBeforeTouch=mood;
+  touchTapCount=0;
+ }
+ // A second tap within 450 ms selects the love expression.
+ touchTapCount=(touchTapCount==1 && touchMoodUntil && (touchMoodUntil-t)>=1550UL)?2:1;
+ mood=touchTapCount==2?"love":"happy";
+ touchMoodUntil=t+2000UL;
+ happiness=min(100,happiness+5);
  #if ENABLE_BUZZER
- digitalWrite(BUZZER_PIN,HIGH);beepUntil=t+110UL;
-#endif
+ digitalWrite(BUZZER_PIN,HIGH);
+ beepUntil=t+90UL;
+ secondBeepAt=touchTapCount==2?t+180UL:0;
+ #endif
 }
 lastButton=pressed;
+if(touchMoodUntil && (long)(t-touchMoodUntil)>=0){
+ mood=moodBeforeTouch;
+ touchMoodUntil=0;
+ touchTapCount=0;
+}
 #endif
 #if ENABLE_BUZZER
 if(beepUntil && (long)(t-beepUntil)>=0){digitalWrite(BUZZER_PIN,LOW);beepUntil=0;}
+if(secondBeepAt && (long)(t-secondBeepAt)>=0){digitalWrite(BUZZER_PIN,HIGH);beepUntil=t+90UL;secondBeepAt=0;}
 #endif
 #if ENABLE_SERVO
 if(t-lastMove>3000UL){lastMove=t;headAngle=(mood=="sleepy")?90:((mood=="happy"||mood=="love")?((headAngle==65)?115:65):((mood=="surprised")?110:90));head.write(headAngle);}

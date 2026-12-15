@@ -87,13 +87,14 @@ unsigned long t=millis();
 #if ENABLE_TOUCH
 bool pressed=digitalRead(TOUCH_PIN)==TOUCH_ACTIVE_LEVEL;
 if(pressed && !lastButton && t-lastPress>250UL){
+ unsigned long gapSincePreviousTap=t-lastPress;
  lastPress=t;
  if(!touchMoodUntil || (long)(t-touchMoodUntil)>=0){
   moodBeforeTouch=mood;
   touchTapCount=0;
  }
- // A second tap within 450 ms selects the love expression.
- touchTapCount=(touchTapCount==1 && touchMoodUntil && (touchMoodUntil-t)>=1550UL)?2:1;
+ // A second tap within 800 ms selects the love expression.
+ touchTapCount=(touchTapCount==1 && touchMoodUntil && gapSincePreviousTap<=800UL)?2:1;
  mood=touchTapCount==2?"love":"happy";
  touchMoodUntil=t+2000UL;
  happiness=min(100,happiness+5);

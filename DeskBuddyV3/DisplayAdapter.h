@@ -256,7 +256,7 @@ void dbTftExpressiveFace(bool forceRedraw=false){
 uint8_t dbV4IdleAction=255,dbV4LastAction=255;
 unsigned long dbV4IdleStart=0,dbV4NextIdle=15000UL;
 const char* dbV4ActionName(uint8_t id){
- static const char* names[]={"FLYING KISS","HERO LANDING","RESPAWN!","CRICKET SIX!","SLEEPY HEAD","TINY DANCE","PIXEL CHOMP","POWER UP!","AFTERNOON","VICTORY!"};
+ static const char* names[]={"SNEAKY PEEK","HERO LANDING","RESPAWN!","CRICKET SIX!","SLEEPY HEAD","TINY DANCE","PIXEL CHOMP","POWER UP!","AFTERNOON","VICTORY!"};
  return names[id%10];
 }
 void dbV4IdleTick(unsigned long now){
@@ -281,11 +281,26 @@ void dbV4DrawIdle(uint16_t fg,unsigned long now){
  dbText(3,1,String(dbV4ActionName(a)),fg,1);
  int x=20+(phase%9)*10;
  switch(a){
- case 0: // wink and floating heart
-  dbScreen.drawFastHLine(24,30,22,fg);
-  dbScreen.fillCircle(80+(phase%4)*4,28,4,fg);
-  dbScreen.fillCircle(88+(phase%4)*4,28,4,fg);
-  dbScreen.fillTriangle(76+(phase%4)*4,29,92+(phase%4)*4,29,84+(phase%4)*4,43,fg);break;
+ case 0:{ // Sneaky Peek: look left/right, duck, pop up, wink.
+  unsigned long t=age%3000UL;
+  float dx=0,yy=22;
+  auto ease=[](float v)->float{if(v<0)v=0;if(v>1)v=1;return v*v*(3-2*v);};
+  if(t<550)dx=-9*ease(t/550.0f);
+  else if(t<1050)dx=-9+18*ease((t-550)/500.0f);
+  else if(t<1450){dx=9;yy=22+42*ease((t-1050)/400.0f);}
+  else if(t<1850){dx=9;yy=64-42*ease((t-1450)/400.0f);}
+  bool wink=t>=2050&&t<2250;
+  for(int i=0;i<2;i++){
+   int cx=(i==0?40:88)+(int)dx;
+   int eh=(i==1&&wink)?2:24;
+   int ey=(int)yy+(24-eh)/2;
+   dbScreen.fillRoundRect(cx-13,ey,26,eh,eh<5?1:9,fg);
+   if(eh>5)dbScreen.fillRoundRect(cx-3,ey+7,7,11,3,0);
+  }
+  if(t>1850){dbScreen.drawPixel(61,49,fg);dbScreen.drawFastHLine(62,51,5,fg);dbScreen.drawPixel(67,49,fg);}
+  if(t>2400){dbScreen.fillCircle(113,15,2,fg);dbScreen.drawPixel(117,11,fg);}
+  break;
+ }
  case 1: // dramatic eyes and a bat-like emblem
   dbScreen.drawLine(20,34,43,27,fg);dbScreen.drawLine(85,27,108,34,fg);
   dbScreen.fillTriangle(48,43,64,49,64,35,fg);

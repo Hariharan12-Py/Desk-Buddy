@@ -103,6 +103,7 @@ void dbText(int x,int y,String s,uint16_t color,int size=1){
 float dbV4Lid=1.0f;
 float dbV4TargetLid=1.0f;
 unsigned long dbV4LastFrame=0;
+uint8_t dbV4IdleAction=255;
 float dbV4GazeX=0,dbV4GazeY=0,dbV4EyeLids[2]={1,1};
 float dbV4LookTargetX=0,dbV4LookTargetY=0;
 unsigned long dbV4NextLook=0,dbV4LookHoldUntil=0;
@@ -268,7 +269,7 @@ void dbTftExpressiveFace(bool forceRedraw=false){
 // V4 idle personality: 10 silent, nonblocking OLED mini-scenes.
 // Runs every 15 seconds while awake. Touch and sleep cancel the scene.
 #if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
-uint8_t dbV4IdleAction=255,dbV4LastAction=255;
+uint8_t dbV4LastAction=255;
 unsigned long dbV4IdleStart=0,dbV4NextIdle=15000UL;
 const char* dbV4ActionName(uint8_t id){
  static const char* names[]={"SNEAKY PEEK","HERO LANDING","RESPAWN!","CRICKET SIX!","SLEEPY HEAD","TINY DANCE","PIXEL CHOMP","POWER UP!","AFTERNOON","VICTORY!"};

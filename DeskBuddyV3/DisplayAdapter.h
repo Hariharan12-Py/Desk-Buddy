@@ -99,11 +99,13 @@ void dbText(int x,int y,String s,uint16_t color,int size=1){
 }
 void dbFace(int w,int h,uint16_t fg){
  int y=h/2-6, a=w/3, b=2*w/3;
+ int drift=dbSleeping?0:(int)(3.0f*sin(millis()/800.0f)+2.0f*sin(millis()/2100.0f));
+ a+=drift;b+=drift;
  int eyeW=max(6,w/11),eyeH=max(9,h/5);
  // Eye state is updated by displayLoop before rendering.
  for(int i=0;i<2;i++){
   int x=i?b:a;
-  bool closed=mood=="sleepy"||dbEyeAction==1||(dbEyeAction==2&&i==0)||(dbEyeAction==3&&i==1);
+  bool closed=dbSleeping||mood=="sleepy"||dbEyeAction==1||(dbEyeAction==2&&i==0)||(dbEyeAction==3&&i==1);
   if(closed)dbScreen.fillRoundRect(x-eyeW,y,eyeW*2,3,1,fg);
   else if(mood=="surprised")dbScreen.fillRoundRect(x-eyeW/2,y-eyeH,eyeW,eyeH*2,eyeW/2,fg);
   else if(mood=="love"){
@@ -112,10 +114,12 @@ void dbFace(int w,int h,uint16_t fg){
    dbScreen.fillTriangle(x-eyeW,y,x+eyeW,y,x,y+eyeH,fg);
   }else{
    dbScreen.fillRoundRect(x-eyeW,y-eyeH,eyeW*2,eyeH*2,eyeW/2,fg);
+   if(mood=="angry")dbScreen.drawLine(x-eyeW,y-eyeH-3,x+eyeW,y-eyeH+3,fg);
   }
  }
  int mouth=y+eyeH+5;
- if(mood=="happy"||mood=="love"){
+ if(dbSleeping){dbScreen.setCursor(w/2-10,h-11);dbScreen.print("Zz");}
+ else if(mood=="happy"||mood=="love"){
   dbScreen.drawLine(w/2-10,mouth-3,w/2,mouth+2,fg);
   dbScreen.drawLine(w/2,mouth+2,w/2+10,mouth-3,fg);
  }else if(mood=="surprised")dbScreen.drawCircle(w/2,mouth,4,fg);
@@ -189,6 +193,24 @@ void displayLoop(){
  return;
 #else
  if(!dbReady)return;
+ #if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
+ // Non-blocking OLED boot animation. Runs once after power-up.
+ static bool bootDone=false;
+ if(!bootDone){
+  unsigned long elapsed=millis();
+  if(elapsed<1800UL){
+   dbScreen.clearDisplay();
+   dbScreen.setTextColor(0xFFFF);
+   dbScreen.setTextSize(1);
+   dbScreen.setCursor(28,13);dbScreen.print("DESKBUDDY V3");
+   dbScreen.drawRoundRect(12,36,104,11,3,0xFFFF);
+   dbScreen.fillRect(15,39,(int)(98UL*elapsed/1800UL),5,0xFFFF);
+   dbScreen.display();
+   return;
+  }
+  bootDone=true;
+ }
+ #endif
  // Rotate face, clock, timer and virtual-pet pages every 4 seconds.
  int page=selectedPage<0?(int)((millis()/4000UL)%4):selectedPage;
 #if DISPLAY_TYPE == 4
@@ -216,10 +238,10 @@ void displayLoop(){
  }
 #if DISPLAY_TYPE >= 1 && DISPLAY_TYPE <= 4
  // Redraw only when visible content changes. Avoid clearing the TFT every 40 ms.
- if(page==0)dbUpdateEyes();
+ if(page==0 && !dbSleeping)dbUpdateEyes();
  static String lastFrame="";
  String frame=String(page)+":";
- if(page==0)frame+=mood+":"+String(dbEyeAction);
+ if(page==0)frame+=mood+":"+String(dbEyeAction)+":"+String(dbSleeping)+":"+String(dbSleeping?0:(int)(3.0f*sin(millis()/800.0f)+2.0f*sin(millis()/2100.0f)));
  else if(page==1)frame+=timeText;
  else if(page==2)frame+=String(workPhase)+":"+timerText;
  else frame+=String(happiness)+":"+String(energy);

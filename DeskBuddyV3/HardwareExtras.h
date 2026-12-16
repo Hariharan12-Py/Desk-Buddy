@@ -110,6 +110,12 @@ void extrasLoop(){
  if(pressed!=lastButton && t-touchDebounceAt>=35UL){
   touchDebounceAt=t;lastButton=pressed;
   if(pressed){touchDownAt=t;touchLongHandled=false;}
+  else if(!touchLongHandled && !dbSleeping && t-touchDownAt>=600UL && t-touchDownAt<1200UL){
+   int currentPage=selectedPage<0?(t/4000UL)%4:selectedPage;
+   selectedPage=(currentPage+1)%4;
+   touchTapCount=0;
+   dbLastInteraction=t;
+  }
   else if(!touchLongHandled && t-touchDownAt>=35UL){
    if(touchTapCount>0&&t-touchLastTapAt>1000UL)touchTapCount=0;
    if(touchTapCount==0&&touchMoodUntil==0)moodBeforeTouch=mood;

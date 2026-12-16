@@ -46,7 +46,7 @@ unsigned long completedFocus=0;
 String buddyMessage="Ready to study!";
 bool dbSleeping=false;
 unsigned long dbLastInteraction=0;
-const unsigned long DB_AUTO_SLEEP_MS=180000UL;
+// Automatic deep sleep disabled: Sleepy Head is a temporary idle animation.
 String fmtTime(unsigned long seconds);
 unsigned long localSeconds();
 #include "DisplayAdapter.h"
@@ -146,7 +146,7 @@ server.begin();lastPetDecay=millis();Serial.println(WiFi.softAPIP());
 }
 void loop(){
 server.handleClient();
-if(!dbSleeping && millis()-dbLastInteraction>=DB_AUTO_SLEEP_MS && !running){dbSleeping=true;buddyMessage="Zzz...";}
+// Do not force sleep on inactivity; preserve explicit sleep/wake controls.
 static unsigned long lastDisplay=0;
 unsigned long interval=250UL;
 #if DISPLAY_TYPE >= 1 && DISPLAY_TYPE <= 4

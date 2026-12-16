@@ -90,7 +90,6 @@ head.write(90);
 void dbV4TouchReaction(uint8_t count,unsigned long t){
  if(dbSleeping){dbSleeping=false;buddyMessage="Awake and ready!";mood="happy";}
  else{
-  moodBeforeTouch=mood;
   if(count==1){mood="happy";buddyMessage="Hi there!";happiness=min(100,happiness+3);}
   else if(count==2){mood="love";buddyMessage="Feeling loved!";happiness=min(100,happiness+8);}
   else if(count==3){mood="confused";buddyMessage="Three taps? Curious!";}
@@ -112,10 +111,16 @@ void extrasLoop(){
   touchDebounceAt=t;lastButton=pressed;
   if(pressed){touchDownAt=t;touchLongHandled=false;}
   else if(!touchLongHandled && t-touchDownAt>=35UL){
-   if(touchTapCount==0)moodBeforeTouch=mood;
-   if(touchTapCount<5)touchTapCount++;
+   if(touchTapCount==0&&touchMoodUntil==0)moodBeforeTouch=mood;
+   if(touchTapCount<4)touchTapCount++;
    touchLastTapAt=t;
    dbLastInteraction=t;
+   // Resolve triple and quadruple gestures without waiting for timeout.
+   if(touchTapCount>=3){
+    uint8_t count=touchTapCount;
+    if(count==4)touchTapCount=0;
+    dbV4TouchReaction(count,t);
+   }
   }
  }
  if(lastButton&&!touchLongHandled&&t-touchDownAt>=1200UL){
@@ -127,7 +132,7 @@ void extrasLoop(){
   digitalWrite(BUZZER_PIN,HIGH);beepUntil=t+140UL;secondBeepAt=0;
 #endif
  }
- if(touchTapCount>0&&!lastButton&&t-touchLastTapAt>=550UL){
+ if(touchTapCount>0&&touchTapCount<3&&!lastButton&&t-touchLastTapAt>=1000UL){
   uint8_t taps=touchTapCount;touchTapCount=0;
   dbV4TouchReaction(taps,t);
  }

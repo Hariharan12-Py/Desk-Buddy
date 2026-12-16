@@ -55,10 +55,12 @@
 #if ENABLE_SERVO
 Servo head;
 #endif
-unsigned long lastPress=0,beepUntil=0,secondBeepAt=0,touchMoodUntil=0;
+// Debounced touch gestures: short tap, second tap within 800 ms, long hold.
+unsigned long touchDownAt=0, touchLastTapAt=0, touchDebounceAt=0;
+unsigned long beepUntil=0,secondBeepAt=0,touchMoodUntil=0;
 String moodBeforeTouch="happy";
 uint8_t touchTapCount=0;
-bool lastButton=false;
+bool lastButton=false, touchLongHandled=false;
 #if ENABLE_SERVO
 unsigned long lastMove=0;
 int headAngle=90;
@@ -86,34 +88,63 @@ void extrasLoop(){
 unsigned long t=millis();
 #if ENABLE_TOUCH
 bool pressed=digitalRead(TOUCH_PIN)==TOUCH_ACTIVE_LEVEL;
-if(pressed && !lastButton && t-lastPress>250UL){
- unsigned long gapSincePreviousTap=t-lastPress;
- lastPress=t;
- if(!touchMoodUntil || (long)(t-touchMoodUntil)>=0){
-  moodBeforeTouch=mood;
-  touchTapCount=0;
+if(pressed!=lastButton && t-touchDebounceAt>=35UL){
+ touchDebounceAt=t;
+ lastButton=pressed;
+ if(pressed){
+  touchDownAt=t;
+  touchLongHandled=false;
+ }else if(!touchLongHandled && t-touchDownAt>=35UL){
+  // A completed short press counts as one tap.
+  dbLastInteraction=t;
+  if(dbSleeping){
+   dbSleeping=false;
+   buddyMessage="Good morning!";
+   touchTapCount=0;
+   touchMoodUntil=0;
+   mood="happy";
+  }else{
+   bool second=(touchTapCount==1 && t-touchLastTapAt<=800UL);
+   if(!second) moodBeforeTouch=mood;
+   touchTapCount=second?2:1;
+   touchLastTapAt=t;
+   mood=second?"love":"happy";
+   touchMoodUntil=t+2000UL;
+   happiness=min(100,happiness+(second?8:3));
+   energy=max(0,energy-1);
+   buddyMessage=second?"Love you too!":"Hi there!";
+  }
+  #if ENABLE_BUZZER
+  digitalWrite(BUZZER_PIN,HIGH);
+  beepUntil=t+75UL;
+  secondBeepAt=touchTapCount==2?t+170UL:0;
+  #endif
  }
- // A second tap within 800 ms selects the love expression.
- touchTapCount=(touchTapCount==1 && touchMoodUntil && gapSincePreviousTap<=800UL)?2:1;
- mood=touchTapCount==2?"love":"happy";
- touchMoodUntil=t+2000UL;
- happiness=min(100,happiness+5);
+}
+if(lastButton && !touchLongHandled && t-touchDownAt>=1200UL){
+ touchLongHandled=true;
+ touchTapCount=0;
+ touchMoodUntil=0;
+ dbSleeping=!dbSleeping;
+ dbLastInteraction=t;
+ buddyMessage=dbSleeping?"Taking a nap...":"Awake and ready!";
+ mood=dbSleeping?"sleepy":"happy";
  #if ENABLE_BUZZER
  digitalWrite(BUZZER_PIN,HIGH);
- beepUntil=t+90UL;
- secondBeepAt=touchTapCount==2?t+180UL:0;
+ beepUntil=t+140UL;
+ secondBeepAt=0;
  #endif
 }
-lastButton=pressed;
 if(touchMoodUntil && (long)(t-touchMoodUntil)>=0){
  mood=moodBeforeTouch;
  touchMoodUntil=0;
  touchTapCount=0;
 }
+if(touchTapCount==1 && t-touchLastTapAt>800UL)touchTapCount=0;
 #endif
 #if ENABLE_BUZZER
 if(beepUntil && (long)(t-beepUntil)>=0){digitalWrite(BUZZER_PIN,LOW);beepUntil=0;}
-if(secondBeepAt && (long)(t-secondBeepAt)>=0){digitalWrite(BUZZER_PIN,HIGH);beepUntil=t+90UL;secondBeepAt=0;}
+if(secondBeepAt && (long)(t-secondBeepAt)>=0){digitalWrite(BUZZER_PIN,HIGH);beepUntil=t+75UL;secondBeepAt=0;}
 #endif
 #if ENABLE_SERVO
 if(t-lastMove>3000UL){lastMove=t;headAngle=(mood=="sleepy")?90:((mood=="happy"||mood=="love")?((headAngle==65)?115:65):((mood=="surprised")?110:90));head.write(headAngle);}

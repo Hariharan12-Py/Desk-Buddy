@@ -111,6 +111,7 @@ void extrasLoop(){
   touchDebounceAt=t;lastButton=pressed;
   if(pressed){touchDownAt=t;touchLongHandled=false;}
   else if(!touchLongHandled && t-touchDownAt>=35UL){
+   if(touchTapCount>0&&t-touchLastTapAt>1000UL)touchTapCount=0;
    if(touchTapCount==0&&touchMoodUntil==0)moodBeforeTouch=mood;
    if(touchTapCount<4)touchTapCount++;
    touchLastTapAt=t;
@@ -132,6 +133,7 @@ void extrasLoop(){
   digitalWrite(BUZZER_PIN,HIGH);beepUntil=t+140UL;secondBeepAt=0;
 #endif
  }
+ if(touchTapCount>=3&&!lastButton&&t-touchLastTapAt>=1000UL)touchTapCount=0;
  if(touchTapCount>0&&touchTapCount<3&&!lastButton&&t-touchLastTapAt>=1000UL){
   uint8_t taps=touchTapCount;touchTapCount=0;
   dbV4TouchReaction(taps,t);

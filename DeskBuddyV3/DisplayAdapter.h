@@ -104,6 +104,8 @@ float dbV4Lid=1.0f;
 float dbV4TargetLid=1.0f;
 unsigned long dbV4LastFrame=0;
 float dbV4GazeX=0,dbV4GazeY=0,dbV4EyeLids[2]={1,1};
+float dbV4LookTargetX=0,dbV4LookTargetY=0;
+unsigned long dbV4NextLook=0,dbV4LookHoldUntil=0;
 void dbV4Face(int w,int h,uint16_t fg){
  const unsigned long now=millis();
  const unsigned long delta=dbV4LastFrame?min(80UL,now-dbV4LastFrame):40UL;
@@ -111,9 +113,25 @@ void dbV4Face(int w,int h,uint16_t fg){
  bool sleepy=dbSleeping||mood=="sleepy";
  bool blink=dbEyeAction==1;
  // Smooth gaze and independent eyelids. All animations are nonblocking.
- const float seconds=now/1000.0f;
- const float targetX=sleepy?0:4.0f*sin(seconds*.85f)+2.0f*sin(seconds*.37f);
- const float targetY=sleepy?0:2.0f*sin(seconds*.63f);
+ // Occasionally glance in a new direction, hold, then return to center.
+ // Avoid overriding sleep, touch reactions, timers, or scripted idle scenes.
+ const bool freeLook=!sleepy&&!running&&!touchMoodUntil&&dbV4IdleAction==255;
+ if(!freeLook){
+  dbV4LookTargetX=0;dbV4LookTargetY=0;
+  dbV4LookHoldUntil=0;dbV4NextLook=now+2500UL;
+ }else{
+  if(dbV4LookHoldUntil&&(long)(now-dbV4LookHoldUntil)>=0){
+   dbV4LookTargetX=0;dbV4LookTargetY=0;dbV4LookHoldUntil=0;
+  }
+  if(!dbV4LookHoldUntil&&(long)(now-dbV4NextLook)>=0){
+   dbV4LookTargetX=(float)random(-6,7);
+   dbV4LookTargetY=(float)random(-2,3);
+   dbV4LookHoldUntil=now+(unsigned long)random(650,1500);
+   dbV4NextLook=dbV4LookHoldUntil+(unsigned long)random(1800,4200);
+  }
+ }
+ const float targetX=dbV4LookTargetX;
+ const float targetY=dbV4LookTargetY;
  const float gazeStep=min(1.0f,delta/190.0f);
  dbV4GazeX+=(targetX-dbV4GazeX)*gazeStep;
  dbV4GazeY+=(targetY-dbV4GazeY)*gazeStep;

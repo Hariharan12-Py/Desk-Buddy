@@ -212,7 +212,7 @@ void displayLoop(){
  }
  #endif
  // Rotate face, clock, timer and virtual-pet pages every 4 seconds.
- int page=selectedPage<0?(int)((millis()/4000UL)%4):selectedPage;
+ int page=dbSleeping?0:(selectedPage<0?(int)((millis()/4000UL)%4):selectedPage);
 #if DISPLAY_TYPE == 4
  // Dedicated 240x240 Expressive Buddy renderer, updated independently of text pages.
  static int dbLastPhysicalPage=-1;

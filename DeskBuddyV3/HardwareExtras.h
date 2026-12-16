@@ -84,63 +84,79 @@ head.attach(SERVO_PIN);
 head.write(90);
 #endif
 }
-void extrasLoop(){
-unsigned long t=millis();
-#if ENABLE_TOUCH
-bool pressed=digitalRead(TOUCH_PIN)==TOUCH_ACTIVE_LEVEL;
-if(pressed!=lastButton && t-touchDebounceAt>=35UL){
- touchDebounceAt=t;
- lastButton=pressed;
- if(pressed){
-  touchDownAt=t;
-  touchLongHandled=false;
- }else if(!touchLongHandled && t-touchDownAt>=35UL){
-  // A completed short press counts as one tap.
-  dbLastInteraction=t;
-  if(dbSleeping){
-   dbSleeping=false;
-   buddyMessage="Good morning!";
-   touchTapCount=0;
-   touchMoodUntil=0;
-   mood="happy";
-  }else{
-   bool second=(touchTapCount==1 && t-touchLastTapAt<=800UL);
-   if(!second) moodBeforeTouch=mood;
-   touchTapCount=second?2:1;
-   touchLastTapAt=t;
-   mood=second?"love":"happy";
-   touchMoodUntil=t+2000UL;
-   happiness=min(100,happiness+(second?8:3));
-   energy=max(0,energy-1);
-   buddyMessage=second?"Love you too!":"Hi there!";
-  }
-  #if ENABLE_BUZZER
-  digitalWrite(BUZZER_PIN,HIGH);
-  beepUntil=t+75UL;
-  secondBeepAt=touchTapCount==2?t+170UL:0;
-  #endif
+// V4 gesture policy: 1=happy, 2=love, 3=confused, 4+=angry.
+// Tap sequences resolve after a short quiet window, so 4 taps are not
+// mistaken for two double-taps. Long hold (1.2s) still toggles sleep.
+void dbV4TouchReaction(uint8_t count,unsigned long t){
+ if(dbSleeping){dbSleeping=false;buddyMessage="Awake and ready!";mood="happy";}
+ else{
+  if(count==1){mood="happy";buddyMessage="Hi there!";happiness=min(100,happiness+3);}
+  else if(count==2){mood="love";buddyMessage="Feeling loved!";happiness=min(100,happiness+8);}
+  else if(count==3){mood="confused";buddyMessage="Three taps? Curious!";}
+  else {mood="angry";buddyMessage="Hey! Too many pokes!";}
+  energy=max(0,energy-1);
+  touchMoodUntil=t+2100UL;
  }
-}
-if(lastButton && !touchLongHandled && t-touchDownAt>=1200UL){
- touchLongHandled=true;
- touchTapCount=0;
- touchMoodUntil=0;
- dbSleeping=!dbSleeping;
  dbLastInteraction=t;
- buddyMessage=dbSleeping?"Taking a nap...":"Awake and ready!";
- mood=dbSleeping?"sleepy":"happy";
- #if ENABLE_BUZZER
- digitalWrite(BUZZER_PIN,HIGH);
- beepUntil=t+140UL;
- secondBeepAt=0;
- #endif
+#if ENABLE_BUZZER
+ digitalWrite(BUZZER_PIN,HIGH);beepUntil=t+65UL;
+ secondBeepAt=(count>=2)?t+170UL:0;
+#endif
 }
-if(touchMoodUntil && (long)(t-touchMoodUntil)>=0){
- mood=moodBeforeTouch;
- touchMoodUntil=0;
- touchTapCount=0;
+void extrasLoop(){
+ unsigned long t=millis();
+#if ENABLE_TOUCH
+ bool pressed=digitalRead(TOUCH_PIN)==TOUCH_ACTIVE_LEVEL;
+ if(pressed!=lastButton && t-touchDebounceAt>=35UL){
+  touchDebounceAt=t;lastButton=pressed;
+  if(pressed){touchDownAt=t;touchLongHandled=false;}
+  else if(!touchLongHandled && !dbSleeping && t-touchDownAt>=600UL && t-touchDownAt<1200UL){
+   int currentPage=selectedPage<0?(t/4000UL)%4:selectedPage;
+   selectedPage=(currentPage+1)%4;
+   touchTapCount=0;
+   dbLastInteraction=t;
+  }
+  else if(!touchLongHandled && t-touchDownAt>=35UL){
+   if(touchTapCount>0&&t-touchLastTapAt>1000UL)touchTapCount=0;
+   if(touchTapCount==0&&touchMoodUntil==0)moodBeforeTouch=mood;
+   if(touchTapCount<4)touchTapCount++;
+   touchLastTapAt=t;
+   dbLastInteraction=t;
+   // Resolve triple and quadruple gestures without waiting for timeout.
+   if(touchTapCount>=3){
+    uint8_t count=touchTapCount;
+    if(count==4)touchTapCount=0;
+    dbV4TouchReaction(count,t);
+   }
+  }
+ }
+ if(lastButton&&!touchLongHandled&&t-touchDownAt>=1200UL){
+  touchLongHandled=true;touchTapCount=0;touchMoodUntil=0;
+  dbSleeping=!dbSleeping;dbLastInteraction=t;
+  buddyMessage=dbSleeping?"Taking a nap...":"Awake and ready!";
+  mood=dbSleeping?"sleepy":"happy";
+#if ENABLE_BUZZER
+  digitalWrite(BUZZER_PIN,HIGH);beepUntil=t+140UL;secondBeepAt=0;
+#endif
+ }
+ if(touchTapCount>=3&&!lastButton&&t-touchLastTapAt>=1000UL)touchTapCount=0;
+ if(touchTapCount>0&&touchTapCount<3&&!lastButton&&t-touchLastTapAt>=1000UL){
+  uint8_t taps=touchTapCount;touchTapCount=0;
+  dbV4TouchReaction(taps,t);
+ }
+ if(touchMoodUntil&&(long)(t-touchMoodUntil)>=0){
+  mood=moodBeforeTouch;touchMoodUntil=0;
+ }
+#endif
+#if ENABLE_BUZZER
+ if(beepUntil&&(long)(t-beepUntil)>=0){digitalWrite(BUZZER_PIN,LOW);beepUntil=0;}
+ if(secondBeepAt&&(long)(t-secondBeepAt)>=0){digitalWrite(BUZZER_PIN,HIGH);beepUntil=t+75UL;secondBeepAt=0;}
+#endif
+#if ENABLE_SERVO
+ if(t-lastMove>3000UL){lastMove=t;headAngle=(mood=="sleepy")?90:((mood=="happy"||mood=="love")?((headAngle==65)?115:65):((mood=="surprised")?110:90));head.write(headAngle);}
+#endif
 }
-if(touchTapCount==1 && t-touchLastTapAt>800UL)touchTapCount=0;
+
 #endif
 #if ENABLE_BUZZER
 if(beepUntil && (long)(t-beepUntil)>=0){digitalWrite(BUZZER_PIN,LOW);beepUntil=0;}

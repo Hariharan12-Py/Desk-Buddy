@@ -46,7 +46,7 @@ unsigned long completedFocus=0;
 String buddyMessage="Ready to study!";
 bool dbSleeping=false;
 unsigned long dbLastInteraction=0;
-const unsigned long DB_AUTO_SLEEP_MS=180000UL;
+// Automatic deep sleep disabled: Sleepy Head is a temporary idle animation.
 String fmtTime(unsigned long seconds);
 unsigned long localSeconds();
 #include "DisplayAdapter.h"
@@ -66,7 +66,7 @@ canvas{max-width:100%;background:#111c31;border-radius:18px}
 <section><h3 id="timer">25:00</h3><button onclick="cmd('/timer?action=start')">Start</button><button onclick="cmd('/timer?action=pause')">Pause</button><button onclick="cmd('/timer?action=reset')">Reset</button><p id="phase">Focus session</p></section>
 <section><h3>Study progress</h3><p id="stats">0 completed focus sessions</p><p id="buddyMessage">Ready to study!</p></section>
 <section><h3>Virtual pet</h3><p id="pet">Loading...</p><label>Happiness <progress id="happyBar" max="100" value="70"></progress></label><p><label>Energy <progress id="energyBar" max="100" value="80"></progress></label></p><button onclick="cmd('/pet?action=play')">Play</button><button onclick="cmd('/pet?action=rest')">Rest</button><button onclick="cmd('/pet?action=care')">Care</button></section>
-<section><h3>Expressions</h3><div id="moods"></div><button onclick="cmd('/sleep?action=toggle')">Sleep / Wake</button><p>Tap = happy, double tap = love, hold 1.2s = sleep/wake.</p></section>
+<section><h3>Expressions</h3><div id="moods"></div><button onclick="cmd('/sleep?action=toggle')">Sleep / Wake</button><p>Tap = happy, double tap = love, hold for 0.6–1.2s and release to advance Face → Clock → Timer → Pet. Hold through 1.2s for sleep/wake.</p></section>
 <section><h3>Display page</h3><button onclick="cmd('/display?page=auto')">Auto</button><button onclick="cmd('/display?page=0')">Face</button><button onclick="cmd('/display?page=1')">Clock</button><button onclick="cmd('/display?page=2')">Timer</button><button onclick="cmd('/display?page=3')">Pet</button></section>
 <section><h3>Daily reminder</h3><input type="time" id="when"><input id="message" value="Time to stretch"><button onclick="remind()">Set reminder</button><p id="remindStatus"></p></section>
 <section><button onclick="speak('Hello! I am DeskBuddy, your study companion.')">🔊 Talk from phone</button><p>Voice uses your browser's speech synthesis, not an ESP speaker.</p></section>
@@ -76,7 +76,7 @@ let mood='happy', lastAlertId=0, lastReminderId=0, glance=0;
 // Automatic blinks and occasional single-eye winks, browser face only.
 let eyeAction='none', eyeActionUntil=0, nextEyeAction=Date.now()+2500;
 const c=document.getElementById('face'),g=c.getContext('2d');
-const moods=['happy','normal','angry','surprised','sleepy','love'];
+const moods=['happy','normal','angry','surprised','sleepy','love','confused'];
 function speak(t){if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}else alert('Speech not supported')}
 async function cmd(url){try{let r=await fetch(url);document.getElementById('status').textContent=await r.text()}catch(e){document.getElementById('status').textContent='ESP disconnected'}}
 moods.forEach(m=>{let b=document.createElement('button');b.textContent=m;b.onclick=()=>{mood=m;cmd('/mood?value='+m)};document.getElementById('moods').append(b)});
@@ -128,7 +128,7 @@ server.on("/display",HTTP_GET,[](){
  dbLastInteraction=millis();dbSleeping=false;
  respond("Display: "+p);
 });
-server.on("/mood",HTTP_GET,[](){String v=server.arg("value");if(v=="happy"||v=="normal"||v=="angry"||v=="surprised"||v=="sleepy"||v=="love"){mood=v;dbSleeping=false;dbLastInteraction=millis();respond("Mood: "+v);}else server.send(400,"text/plain","Unknown mood");});
+server.on("/mood",HTTP_GET,[](){String v=server.arg("value");if(v=="happy"||v=="normal"||v=="angry"||v=="surprised"||v=="sleepy"||v=="love"||v=="confused"){mood=v;dbSleeping=false;dbLastInteraction=millis();respond("Mood: "+v);}else server.send(400,"text/plain","Unknown mood");});
 server.on("/clock",HTTP_GET,[](){clockSeconds=(unsigned long)server.arg("seconds").toInt()%86400UL;clockSetMillis=millis();clockReady=true;respond("Clock synced");});
 server.on("/timer",HTTP_GET,[](){String a=server.arg("action");if(a=="start"){if(!running){running=true;phaseStart=millis();phaseAlert=false;}}else if(a=="pause"){if(running){unsigned long elapsed=millis()-phaseStart;phaseDuration=(elapsed>=phaseDuration)?0UL:phaseDuration-elapsed;}running=false;}else if(a=="reset"){running=false;workPhase=true;phaseDuration=25UL*60000UL;phaseAlert=false;}respond("Timer: "+a);});
 server.on("/pet",HTTP_GET,[](){String a=server.arg("action");if(a=="play"){happiness=min(100,happiness+10);energy=max(0,energy-5);mood="happy";buddyMessage="Play time!";}else if(a=="rest"){energy=min(100,energy+15);mood="sleepy";buddyMessage="Recharge time."; }else if(a=="care"){happiness=min(100,happiness+5);energy=min(100,energy+5);buddyMessage="Thanks for caring!";}dbLastInteraction=millis();dbSleeping=false;saveBuddy();respond("Pet: "+a);});
@@ -146,7 +146,7 @@ server.begin();lastPetDecay=millis();Serial.println(WiFi.softAPIP());
 }
 void loop(){
 server.handleClient();
-if(!dbSleeping && millis()-dbLastInteraction>=DB_AUTO_SLEEP_MS && !running){dbSleeping=true;buddyMessage="Zzz...";}
+// Do not force sleep on inactivity; preserve explicit sleep/wake controls.
 static unsigned long lastDisplay=0;
 unsigned long interval=250UL;
 #if DISPLAY_TYPE >= 1 && DISPLAY_TYPE <= 4

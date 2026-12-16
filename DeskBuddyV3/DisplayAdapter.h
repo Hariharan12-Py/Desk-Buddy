@@ -97,7 +97,67 @@ void dbText(int x,int y,String s,uint16_t color,int size=1){
  dbScreen.setCursor(x,y);
  dbScreen.print(s);
 }
+// V4 Phase 1: nonblocking, monochrome OLED eye animation.
+// Uses millis() and Adafruit GFX primitives; no additional libraries.
+#if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
+float dbV4Lid=1.0f;
+float dbV4TargetLid=1.0f;
+unsigned long dbV4LastFrame=0;
+void dbV4Face(int w,int h,uint16_t fg){
+ const unsigned long now=millis();
+ const unsigned long delta=dbV4LastFrame?min(80UL,now-dbV4LastFrame):40UL;
+ dbV4LastFrame=now;
+ bool sleepy=dbSleeping||mood=="sleepy";
+ bool blink=dbEyeAction==1;
+ // Ease lid position instead of instantly switching to a flat line.
+ dbV4TargetLid=(sleepy||blink)?0.08f:1.0f;
+ float step=delta/110.0f;
+ if(dbV4Lid<dbV4TargetLid)dbV4Lid=min(dbV4TargetLid,dbV4Lid+step);
+ else dbV4Lid=max(dbV4TargetLid,dbV4Lid-step);
+ const float seconds=now/1000.0f;
+ const int driftX=sleepy?0:(int)(3.0f*sin(seconds*0.85f)+2.0f*sin(seconds*0.37f));
+ const int driftY=sleepy?0:(int)(2.0f*sin(seconds*0.63f));
+ const int centers[2]={w/3,2*w/3};
+ const int baseY=h/2-8;
+ for(int i=0;i<2;i++){
+  const int x=centers[i]+driftX;
+  const int y=baseY+driftY;
+  const bool wink=dbEyeAction==(i==0?2:3);
+  float lid=wink?0.08f:dbV4Lid;
+  int halfHeight=max(1,(int)(14.0f*lid));
+  int halfWidth=11;
+  if(mood=="surprised"&&!sleepy){halfWidth=8;halfHeight=max(1,(int)(17.0f*lid));}
+  if(mood=="confused"&&i==1)halfHeight=max(2,halfHeight-6);
+  if(mood=="love"&&!sleepy&&!wink&&lid>0.65f){
+   dbScreen.fillCircle(x-5,y-4,6,fg);
+   dbScreen.fillCircle(x+5,y-4,6,fg);
+   dbScreen.fillTriangle(x-11,y-2,x+11,y-2,x,y+13,fg);
+  }else if(halfHeight<=3){
+   dbScreen.fillRoundRect(x-halfWidth,y-1,halfWidth*2,3,1,fg);
+  }else{
+   dbScreen.fillRoundRect(x-halfWidth,y-halfHeight,halfWidth*2,halfHeight*2,min(6,halfHeight),fg);
+  }
+  if(mood=="angry"&&!sleepy){
+   dbScreen.drawLine(x-12,y-19+(i?5:0),x+12,y-19+(i?0:5),fg);
+  }else if(mood=="confused"&&!sleepy){
+   dbScreen.drawLine(x-11,y-20+(i?5:0),x+11,y-20+(i?0:5),fg);
+  }
+ }
+ const int mouthY=h-11;
+ if(sleepy){dbText(w/2-6,mouthY-2,"Zz",fg);}
+ else if(mood=="surprised")dbScreen.drawCircle(w/2,mouthY,4,fg);
+ else if(mood=="happy"||mood=="love"){
+  dbScreen.drawLine(w/2-10,mouthY-3,w/2,mouthY+2,fg);
+  dbScreen.drawLine(w/2,mouthY+2,w/2+10,mouthY-3,fg);
+ }else if(mood=="angry")dbScreen.drawFastHLine(w/2-9,mouthY,18,fg);
+ else if(mood=="confused")dbScreen.drawLine(w/2-8,mouthY,w/2+8,mouthY-2,fg);
+ else dbScreen.drawFastHLine(w/2-7,mouthY,14,fg);
+}
+#endif
 void dbFace(int w,int h,uint16_t fg){
+#if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
+ dbV4Face(w,h,fg);
+#else
  int y=h/2-6, a=w/3, b=2*w/3;
  int drift=dbSleeping?0:(int)(3.0f*sin(millis()/800.0f)+2.0f*sin(millis()/2100.0f));
  a+=drift;b+=drift;
@@ -124,7 +184,9 @@ void dbFace(int w,int h,uint16_t fg){
   dbScreen.drawLine(w/2,mouth+2,w/2+10,mouth-3,fg);
  }else if(mood=="surprised")dbScreen.drawCircle(w/2,mouth,4,fg);
  else dbScreen.drawFastHLine(w/2-9,mouth,18,fg);
+#endif
 }
+
 #if DISPLAY_TYPE == 4
 // Expressive Buddy: ST7789-specific face, inspired by the V3 browser simulator.
 // Only the face area is repainted, rather than clearing the full screen.
@@ -202,7 +264,7 @@ void displayLoop(){
    dbScreen.clearDisplay();
    dbScreen.setTextColor(0xFFFF);
    dbScreen.setTextSize(1);
-   dbScreen.setCursor(28,13);dbScreen.print("DESKBUDDY V3");
+   dbScreen.setCursor(28,13);dbScreen.print("DESKBUDDY V4");
    dbScreen.drawRoundRect(12,36,104,11,3,0xFFFF);
    dbScreen.fillRect(15,39,(int)(98UL*elapsed/1800UL),5,0xFFFF);
    dbScreen.display();
@@ -241,7 +303,7 @@ void displayLoop(){
  if(page==0 && !dbSleeping)dbUpdateEyes();
  static String lastFrame="";
  String frame=String(page)+":";
- if(page==0)frame+=mood+":"+String(dbEyeAction)+":"+String(dbSleeping)+":"+String(dbSleeping?0:(int)(3.0f*sin(millis()/800.0f)+2.0f*sin(millis()/2100.0f)));
+ if(page==0)frame+=mood+":"+String(dbEyeAction)+":"+String(dbSleeping)+":"+String(millis()/45UL);
  else if(page==1)frame+=timeText;
  else if(page==2)frame+=String(workPhase)+":"+timerText;
  else frame+=String(happiness)+":"+String(energy);

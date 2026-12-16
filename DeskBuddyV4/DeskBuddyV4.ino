@@ -19,6 +19,11 @@
 #if defined(ESP32)
 #include <WiFi.h>
 #include <WebServer.h>
+#include <Update.h>
+#include <Preferences.h>
+#include <esp_system.h>
+#include <esp_ota_ops.h>
+#include <esp_timer.h>
 WebServer server(80);
 #elif defined(ESP8266)
 #include <ESP8266WiFi.h>
@@ -122,12 +127,97 @@ g.strokeStyle='#8fe8ff';g.lineWidth=4;g.beginPath();if(mood==='happy'||mood==='l
 else if(mood==='surprised')g.arc(160,122,7,0,7);
 else{g.moveTo(147,123);g.lineTo(173,123)}g.stroke();requestAnimationFrame(draw)}
 draw();sync();poll();setInterval(poll,1000);setInterval(sync,300000);
+</script>
+<section><h3>Diagnostics</h3><pre id="diagnostics" style="white-space:pre-wrap;text-align:left">Loading…</pre>
+<a href="/firmware">Firmware update</a></section>
+<script>
+async function diagnostics(){
+ const output=document.getElementById('diagnostics');
+ try{
+  const response=await fetch('/diagnostics',{cache:'no-store'});
+  if(!response.ok)throw Error();
+  output.textContent=await response.text();
+ }catch(e){output.textContent='Disconnected'}
+}
+diagnostics();setInterval(diagnostics,5000);
 </script></body></html>
 )HTML";
 String jsonEscape(String s){s.replace("\\","\\\\");s.replace("\"","\\\"");s.replace("\n"," ");s.replace("\r"," ");return s;}
 String fmtTime(unsigned long seconds){unsigned int m=(seconds/60UL)%60UL;unsigned int s=seconds%60UL;char b[8];snprintf(b,sizeof(b),"%02u:%02u",m,s);return String(b);}
 unsigned long localSeconds(){return (clockSeconds+(millis()-clockSetMillis)/1000UL)%86400UL;}
 void respond(String s){server.send(200,"text/plain",s);}
+#if defined(ESP32)
+String updatePassword;
+bool receivingFirmware=false;
+unsigned long restartAt=0;
+size_t expectedBytes=0,receivedBytes=0;
+bool fileEnded=false;
+bool updateAuthorized(){
+ return updatePassword.length() && server.authenticate("admin",updatePassword.c_str());
+}
+void cancelFirmware(){
+ if(receivingFirmware)Update.abort();
+ receivingFirmware=false;
+}
+void registerFirmwareUpdate(){
+ Preferences settings;
+ if(settings.begin("db-update",false)){
+  updatePassword=settings.getString("password","");
+  if(!updatePassword.length()){
+   char generated[25];
+   snprintf(generated,sizeof(generated),"%08lx%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random(),(unsigned long)esp_random());
+   if(settings.putString("password",generated))updatePassword=generated;
+  }
+  settings.end();
+ }
+ if(updatePassword.length())Serial.println("OTA admin password: "+updatePassword);
+ static const char* headers[]={"X-DeskBuddy-Size"};
+ server.collectHeaders(headers,1);
+ server.on("/firmware",HTTP_GET,[](){
+  if(!updatePassword.length()){server.send(503,"text/plain","Update credentials unavailable");return;}
+  if(!updateAuthorized()){server.requestAuthentication();return;}
+  server.send(200,"text/html",R"OTA(<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>DeskBuddy firmware</title><main style="max-width:34rem;margin:3rem auto;padding:1rem;font:1rem system-ui"><a href="/">Dashboard</a><h1>Update DeskBuddy V4</h1><p>Select the exported sketch .bin for this board and partition scheme. Keep Buddy powered until it restarts.</p><form><input type="file" accept=".bin" required><button>Upload firmware</button></form><p role="status"></p></main><script>
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault();const form=e.target,file=form.querySelector('input').files[0],button=form.querySelector('button'),status=document.querySelector('[role=status]');
+ if(!file||!file.size)return;
+ button.disabled=true;status.textContent='Uploading…';
+ try{const data=new FormData();data.append('firmware',file);
+ const result=await fetch('/firmware',{method:'POST',headers:{'X-DeskBuddy-Size':String(file.size)},body:data});
+ status.textContent=await result.text();button.disabled=result.ok;
+ }catch(e){status.textContent='Connection lost. Check Buddy before retrying.';button.disabled=false}
+};
+</script>)OTA");
+ });
+ server.on("/firmware",HTTP_POST,[](){
+  if(!updateAuthorized()){server.requestAuthentication();return;}
+  if(!receivingFirmware || !fileEnded || receivedBytes!=expectedBytes || !Update.end()){
+   cancelFirmware();server.send(400,"text/plain","Update rejected. Check the board, image and OTA partition size.");return;
+  }
+  receivingFirmware=false;
+  server.send(200,"text/plain","Firmware accepted. Buddy is restarting.");
+  restartAt=millis()+750UL;
+ },[](){
+  HTTPUpload &part=server.upload();
+  if(part.status==UPLOAD_FILE_START){
+   cancelFirmware();
+   if(restartAt || !updateAuthorized() || part.name!="firmware")return;
+   String size=server.header("X-DeskBuddy-Size");
+   long bytes=size.toInt();
+   const esp_partition_t *slot=esp_ota_get_next_update_partition(nullptr);
+   if(bytes<=0 || size!=String(bytes) || !slot || (size_t)bytes>slot->size)return;
+   expectedBytes=(size_t)bytes;
+   fileEnded=false;
+   receivedBytes=0;
+   receivingFirmware=Update.begin(expectedBytes,U_FLASH);
+  }else if(part.status==UPLOAD_FILE_WRITE && receivingFirmware){
+   if(part.currentSize>expectedBytes-receivedBytes || Update.write(part.buf,part.currentSize)!=part.currentSize)cancelFirmware();
+   else receivedBytes+=part.currentSize;
+  }else if(part.status==UPLOAD_FILE_END){
+   fileEnded=receivingFirmware && part.totalSize==receivedBytes;
+  }else if(part.status==UPLOAD_FILE_ABORTED)cancelFirmware();
+ });
+}
+#endif
 void setup(){
 Serial.begin(115200);
 loadBuddy();
@@ -175,10 +265,32 @@ String alert=phaseAlert?(workPhase?"Break finished! Back to focus.":"Focus compl
 String out="{\"eyeStyle\":"+String(eyeStyle)+",\"faceSpeed\":"+String(animationPercent)+",\"sleeping\":"+(dbSleeping?String("true"):String("false"))+",\"mood\":\""+jsonEscape(mood)+"\",\"clock\":\""+clock+"\",\"timer\":\""+fmtTime((remaining+999UL)/1000UL)+"\",\"phase\":\""+String(workPhase?"Focus session":"Break session")+"\",\"happiness\":"+String(happiness)+",\"energy\":"+String(energy)+",\"completedFocus\":"+String(completedFocus)+",\"message\":\""+jsonEscape(buddyMessage)+"\",\"alert\":\""+jsonEscape(alert)+"\",\"alertId\":"+String(alertId)+",\"reminderId\":"+String(reminderId)+",\"reminder\":\""+jsonEscape(reminder)+"\"}";
 server.send(200,"application/json",out);
 });
+server.on("/diagnostics",HTTP_GET,[](){
+ #if defined(ESP32)
+ unsigned long seconds=(unsigned long)(esp_timer_get_time()/1000000);
+ #else
+ unsigned long seconds=millis()/1000UL;
+ #endif
+ String report="Uptime: "+String(seconds)+" s\nFree heap: "+String(ESP.getFreeHeap())+" bytes";
+ report+="\nAccess point: "+String(ssid)+"\nIP: "+WiFi.softAPIP().toString();
+ report+="\nConnected clients: "+String(WiFi.softAPgetStationNum());
+ report+="\nDisplay: "+String(DISPLAY_TYPE==0?"browser only":(dbReady?"initialized":"initialization failed"));
+ report+="\nTouch: "+String(ENABLE_HARDWARE_EXTRAS && ENABLE_TOUCH?"enabled":"disabled");
+ report+="\nBuzzer: "+String(ENABLE_HARDWARE_EXTRAS && ENABLE_BUZZER?"enabled":"disabled");
+ server.send(200,"text/plain",report);
+});
+#if defined(ESP32)
+registerFirmwareUpdate();
+#else
+server.on("/firmware",HTTP_GET,[](){server.send(200,"text/plain","Dashboard firmware uploads require ESP32.");});
+#endif
 server.begin();lastPetDecay=millis();Serial.println(WiFi.softAPIP());
 }
 void loop(){
 server.handleClient();
+#if defined(ESP32)
+if(restartAt && (long)(millis()-restartAt)>=0)ESP.restart();
+#endif
 // Do not force sleep on inactivity; preserve explicit sleep/wake controls.
 static unsigned long lastDisplay=0;
 unsigned long interval=250UL;

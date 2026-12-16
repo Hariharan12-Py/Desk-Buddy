@@ -250,6 +250,79 @@ void dbTftExpressiveFace(bool forceRedraw=false){
 #endif
 
 #endif
+// V4 idle personality: 10 silent, nonblocking OLED mini-scenes.
+// Runs every 15 seconds while awake. Touch and sleep cancel the scene.
+#if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
+uint8_t dbV4IdleAction=255,dbV4LastAction=255;
+unsigned long dbV4IdleStart=0,dbV4NextIdle=15000UL;
+const char* dbV4ActionName(uint8_t id){
+ static const char* names[]={"FLYING KISS","HERO LANDING","RESPAWN!","CRICKET SIX!","SLEEPY HEAD","TINY DANCE","PIXEL CHOMP","POWER UP!","AFTERNOON","VICTORY!"};
+ return names[id%10];
+}
+void dbV4IdleTick(unsigned long now){
+ if(dbSleeping||running||touchMoodUntil||(dbLastInteraction&&now-dbLastInteraction<3500UL)){
+  dbV4IdleAction=255;dbV4NextIdle=now+15000UL;return;
+ }
+ if(dbV4IdleAction!=255&&now-dbV4IdleStart>=3000UL){
+  dbV4IdleAction=255;dbV4NextIdle=now+15000UL;
+ }
+ if(dbV4IdleAction==255&&(long)(now-dbV4NextIdle)>=0){
+  uint8_t pick=(uint8_t)random(10);
+  if(pick==dbV4LastAction)pick=(pick+1+(uint8_t)random(9))%10;
+  dbV4LastAction=pick;dbV4IdleAction=pick;dbV4IdleStart=now;
+ }
+}
+void dbV4DrawIdle(uint16_t fg,unsigned long now){
+ if(dbV4IdleAction==255)return;
+ const uint8_t a=dbV4IdleAction;
+ const unsigned long age=now-dbV4IdleStart;
+ const int phase=(int)(age/250UL);
+ dbScreen.fillRect(0,0,128,64,0);
+ dbText(3,1,String(dbV4ActionName(a)),fg,1);
+ int x=20+(phase%9)*10;
+ switch(a){
+ case 0: // wink and floating heart
+  dbScreen.drawFastHLine(24,30,22,fg);
+  dbScreen.fillCircle(80+(phase%4)*4,28,4,fg);
+  dbScreen.fillCircle(88+(phase%4)*4,28,4,fg);
+  dbScreen.fillTriangle(76+(phase%4)*4,29,92+(phase%4)*4,29,84+(phase%4)*4,43,fg);break;
+ case 1: // dramatic eyes and a bat-like emblem
+  dbScreen.drawLine(20,34,43,27,fg);dbScreen.drawLine(85,27,108,34,fg);
+  dbScreen.fillTriangle(48,43,64,49,64,35,fg);
+  dbScreen.fillTriangle(80,43,64,49,64,35,fg);break;
+ case 2: // game respawn
+  if(phase<6){dbScreen.drawLine(34,25,48,39,fg);dbScreen.drawLine(48,25,34,39,fg);dbScreen.drawLine(80,25,94,39,fg);dbScreen.drawLine(94,25,80,39,fg);}
+  else {dbScreen.fillRoundRect(33,25,17,22,6,fg);dbScreen.fillRoundRect(78,25,17,22,6,fg);}break;
+ case 3: // ball flight and six
+  dbScreen.drawCircle(15+x/2,39-(phase%5)*3,4,fg);
+  dbText(51,30,"SIX!",fg,2);break;
+ case 4: // drowsy yawn
+  dbScreen.drawFastHLine(27,30,22,fg);dbScreen.drawFastHLine(79,30,22,fg);
+  dbScreen.drawCircle(64,45,3+phase%4,fg);dbText(105,18,"Zz",fg);break;
+ case 5: // bouncing eyes and notes
+  dbScreen.fillRoundRect(30,29+(phase%2)*5,18,18,6,fg);
+  dbScreen.fillRoundRect(80,29+((phase+1)%2)*5,18,18,6,fg);
+  dbText(59,21,"*",fg);break;
+ case 6: // arcade dot chomper
+  dbScreen.fillCircle(x,36,11,fg);
+  dbScreen.fillTriangle(x,36,x+12,29+(phase%2)*4,x+12,43-(phase%2)*4,0);
+  for(int p=75;p<125;p+=12)if(p>x+8)dbScreen.fillCircle(p,36,2,fg);break;
+ case 7: // power up
+  dbScreen.fillRoundRect(32,24,19,27,7,fg);dbScreen.fillRoundRect(78,24,19,27,7,fg);
+  dbScreen.drawLine(15,27,23,38,fg);dbScreen.drawLine(23,38,15,47,fg);
+  dbScreen.drawLine(113,27,105,38,fg);dbScreen.drawLine(105,38,113,47,fg);break;
+ case 8: // sun and cloud
+  dbScreen.drawCircle(35,34,12,fg);
+  dbScreen.drawCircle(80+(phase%5)*3,35,9,fg);
+  dbScreen.drawCircle(93+(phase%5)*3,33,11,fg);
+  dbScreen.drawFastHLine(72+(phase%5)*3,44,38,fg);break;
+ default: // confetti victory
+  dbScreen.fillRoundRect(31,28,19,23,7,fg);dbScreen.fillRoundRect(78,28,19,23,7,fg);
+  for(int i=0;i<8;i++)dbScreen.drawPixel((i*17+phase*3)%128,18+(i*11+phase*2)%39,fg);
+  dbText(53,43,"WIN",fg);break;
+ }
+}
+#endif
 void displayLoop(){
 #if DISPLAY_TYPE == 0
  return;
@@ -273,8 +346,14 @@ void displayLoop(){
   bootDone=true;
  }
  #endif
+ #if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
+ dbV4IdleTick(millis());
+ #endif
  // Rotate face, clock, timer and virtual-pet pages every 4 seconds.
  int page=dbSleeping?0:(selectedPage<0?(int)((millis()/4000UL)%4):selectedPage);
+#if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
+ if(dbV4IdleAction!=255)page=0;
+#endif
 #if DISPLAY_TYPE == 4
  // Dedicated 240x240 Expressive Buddy renderer, updated independently of text pages.
  static int dbLastPhysicalPage=-1;
@@ -303,7 +382,11 @@ void displayLoop(){
  if(page==0 && !dbSleeping)dbUpdateEyes();
  static String lastFrame="";
  String frame=String(page)+":";
- if(page==0)frame+=mood+":"+String(dbEyeAction)+":"+String(dbSleeping)+":"+String(millis()/45UL);
+ if(page==0)frame+=mood+":"+String(dbEyeAction)+":"+String(dbSleeping)+":"+String(millis()/45UL)
+#if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
+ +":"+String(dbV4IdleAction)
+#endif
+ ;
  else if(page==1)frame+=timeText;
  else if(page==2)frame+=String(workPhase)+":"+timerText;
  else frame+=String(happiness)+":"+String(energy);
@@ -319,6 +402,9 @@ void displayLoop(){
  int w=dbScreen.width(),h=dbScreen.height();
  if(page==0){
   dbFace(w,h,fg);
+#if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
+  if(dbV4IdleAction!=255)dbV4DrawIdle(fg,millis());
+#endif
  }else if(page==1){
   dbText(3,3,"CLOCK",fg,1);
   dbText(3,h/2-8,timeText,fg,w>=160?2:1);

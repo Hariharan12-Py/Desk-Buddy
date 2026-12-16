@@ -103,44 +103,41 @@ void dbText(int x,int y,String s,uint16_t color,int size=1){
 float dbV4Lid=1.0f;
 float dbV4TargetLid=1.0f;
 unsigned long dbV4LastFrame=0;
+float dbV4GazeX=0,dbV4GazeY=0,dbV4EyeLids[2]={1,1};
 void dbV4Face(int w,int h,uint16_t fg){
  const unsigned long now=millis();
  const unsigned long delta=dbV4LastFrame?min(80UL,now-dbV4LastFrame):40UL;
  dbV4LastFrame=now;
  bool sleepy=dbSleeping||mood=="sleepy";
  bool blink=dbEyeAction==1;
- // Ease lid position instead of instantly switching to a flat line.
- dbV4TargetLid=(sleepy||blink)?0.08f:1.0f;
- float step=delta/110.0f;
- if(dbV4Lid<dbV4TargetLid)dbV4Lid=min(dbV4TargetLid,dbV4Lid+step);
- else dbV4Lid=max(dbV4TargetLid,dbV4Lid-step);
+ // Smooth gaze and independent eyelids. All animations are nonblocking.
  const float seconds=now/1000.0f;
- const int driftX=sleepy?0:(int)(3.0f*sin(seconds*0.85f)+2.0f*sin(seconds*0.37f));
- const int driftY=sleepy?0:(int)(2.0f*sin(seconds*0.63f));
+ const float targetX=sleepy?0:4.0f*sin(seconds*.85f)+2.0f*sin(seconds*.37f);
+ const float targetY=sleepy?0:2.0f*sin(seconds*.63f);
+ const float gazeStep=min(1.0f,delta/190.0f);
+ dbV4GazeX+=(targetX-dbV4GazeX)*gazeStep;
+ dbV4GazeY+=(targetY-dbV4GazeY)*gazeStep;
  const int centers[2]={w/3,2*w/3};
  const int baseY=h/2-8;
  for(int i=0;i<2;i++){
-  const int x=centers[i]+driftX;
-  const int y=baseY+driftY;
-  const bool wink=dbEyeAction==(i==0?2:3);
-  float lid=wink?0.08f:dbV4Lid;
-  int halfHeight=max(1,(int)(14.0f*lid));
-  int halfWidth=11;
+  bool wink=dbEyeAction==(i==0?2:3);
+  float target=(sleepy||blink||wink)?.08f:1.0f;
+  float speed=delta/(target<dbV4EyeLids[i]?85.0f:145.0f);
+  dbV4EyeLids[i]+=max(-speed,min(speed,target-dbV4EyeLids[i]));
+  float lid=dbV4EyeLids[i];
+  int x=centers[i]+(int)dbV4GazeX,y=baseY+(int)dbV4GazeY;
+  int halfHeight=max(1,(int)(14.0f*lid)),halfWidth=11;
   if(mood=="surprised"&&!sleepy){halfWidth=8;halfHeight=max(1,(int)(17.0f*lid));}
   if(mood=="confused"&&i==1)halfHeight=max(2,halfHeight-6);
-  if(mood=="love"&&!sleepy&&!wink&&lid>0.65f){
-   dbScreen.fillCircle(x-5,y-4,6,fg);
-   dbScreen.fillCircle(x+5,y-4,6,fg);
+  if(mood=="love"&&!sleepy&&lid>.65f){
+   dbScreen.fillCircle(x-5,y-4,6,fg);dbScreen.fillCircle(x+5,y-4,6,fg);
    dbScreen.fillTriangle(x-11,y-2,x+11,y-2,x,y+13,fg);
-  }else if(halfHeight<=3){
-   dbScreen.fillRoundRect(x-halfWidth,y-1,halfWidth*2,3,1,fg);
-  }else{
-   dbScreen.fillRoundRect(x-halfWidth,y-halfHeight,halfWidth*2,halfHeight*2,min(6,halfHeight),fg);
-  }
-  if(mood=="angry"&&!sleepy){
-   dbScreen.drawLine(x-12,y-19+(i?5:0),x+12,y-19+(i?0:5),fg);
-  }else if(mood=="confused"&&!sleepy){
-   dbScreen.drawLine(x-11,y-20+(i?5:0),x+11,y-20+(i?0:5),fg);
+  }else if(halfHeight<=3)dbScreen.fillRoundRect(x-halfWidth,y-1,halfWidth*2,3,1,fg);
+  else dbScreen.fillRoundRect(x-halfWidth,y-halfHeight,halfWidth*2,halfHeight*2,min(6,halfHeight),fg);
+  if(!sleepy){
+   if(mood=="angry")dbScreen.drawLine(x-12,y-19+(i?5:0),x+12,y-19+(i?0:5),fg);
+   else if(mood=="confused")dbScreen.drawLine(x-11,y-20+(i?5:0),x+11,y-20+(i?0:5),fg);
+   else if(mood=="surprised")dbScreen.drawFastHLine(x-9,y-22,18,fg);
   }
  }
  const int mouthY=h-11;

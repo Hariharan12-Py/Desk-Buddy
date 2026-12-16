@@ -44,6 +44,9 @@ bool phaseAlert=false;
 unsigned long alertId=0,reminderId=0;
 unsigned long completedFocus=0;
 String buddyMessage="Ready to study!";
+bool dbSleeping=false;
+unsigned long dbLastInteraction=0;
+const unsigned long DB_AUTO_SLEEP_MS=180000UL;
 String fmtTime(unsigned long seconds);
 unsigned long localSeconds();
 #include "DisplayAdapter.h"
@@ -63,11 +66,11 @@ canvas{max-width:100%;background:#111c31;border-radius:18px}
 <section><h3 id="timer">25:00</h3><button onclick="cmd('/timer?action=start')">Start</button><button onclick="cmd('/timer?action=pause')">Pause</button><button onclick="cmd('/timer?action=reset')">Reset</button><p id="phase">Focus session</p></section>
 <section><h3>Study progress</h3><p id="stats">0 completed focus sessions</p><p id="buddyMessage">Ready to study!</p></section>
 <section><h3>Virtual pet</h3><p id="pet">Loading...</p><label>Happiness <progress id="happyBar" max="100" value="70"></progress></label><p><label>Energy <progress id="energyBar" max="100" value="80"></progress></label></p><button onclick="cmd('/pet?action=play')">Play</button><button onclick="cmd('/pet?action=rest')">Rest</button><button onclick="cmd('/pet?action=care')">Care</button></section>
-<section><h3>Expressions</h3><div id="moods"></div></section>
+<section><h3>Expressions</h3><div id="moods"></div><button onclick="cmd('/sleep?action=toggle')">Sleep / Wake</button><p>Tap = happy, double tap = love, hold 1.2s = sleep/wake.</p></section>
 <section><h3>Display page</h3><button onclick="cmd('/display?page=auto')">Auto</button><button onclick="cmd('/display?page=0')">Face</button><button onclick="cmd('/display?page=1')">Clock</button><button onclick="cmd('/display?page=2')">Timer</button><button onclick="cmd('/display?page=3')">Pet</button></section>
 <section><h3>Daily reminder</h3><input type="time" id="when"><input id="message" value="Time to stretch"><button onclick="remind()">Set reminder</button><p id="remindStatus"></p></section>
 <section><button onclick="speak('Hello! I am DeskBuddy, your study companion.')">🔊 Talk from phone</button><p>Voice uses your browser's speech synthesis, not an ESP speaker.</p></section>
-<p id="status">Ready</p>
+<p id="status">Ready</p><p id="sleepStatus">Buddy is awake</p>
 <script>
 let mood='happy', lastAlertId=0, lastReminderId=0, glance=0;
 // Automatic blinks and occasional single-eye winks, browser face only.
@@ -85,6 +88,7 @@ document.getElementById('pet').textContent='Happiness: '+d.happiness+' | Energy:
 document.getElementById('happyBar').value=d.happiness;document.getElementById('energyBar').value=d.energy;
 document.getElementById('stats').textContent=d.completedFocus+' focus sessions completed since restart';
 document.getElementById('buddyMessage').textContent=d.message;
+document.getElementById('sleepStatus').textContent=d.sleeping?'Buddy is sleeping':'Buddy is awake';
 if(d.alert && d.alertId!==lastAlertId){lastAlertId=d.alertId;speak(d.alert)}
 if(d.reminder && d.reminderId!==lastReminderId){lastReminderId=d.reminderId;speak(d.reminder)}
 }catch(e){}}
@@ -108,23 +112,26 @@ void respond(String s){server.send(200,"text/plain",s);}
 void setup(){
 Serial.begin(115200);
 loadBuddy();
+dbLastInteraction=millis();
 displaySetup();
 #if ENABLE_HARDWARE_EXTRAS
 extrasSetup();
 #endif
 WiFi.mode(WIFI_AP);WiFi.softAP(ssid,pass);
 server.on("/",HTTP_GET,[](){server.send_P(200,"text/html",page);});
+server.on("/sleep",HTTP_GET,[](){String a=server.arg("action");if(a=="wake")dbSleeping=false;else if(a=="sleep")dbSleeping=true;else if(a=="toggle")dbSleeping=!dbSleeping;else{server.send(400,"text/plain","Invalid sleep action");return;}dbLastInteraction=millis();mood=dbSleeping?"sleepy":"happy";buddyMessage=dbSleeping?"Good night!":"Ready to study!";respond(dbSleeping?"Sleeping":"Awake");});
 server.on("/display",HTTP_GET,[](){
  String p=server.arg("page");
  if(p=="auto")selectedPage=-1;
  else if(p=="0"||p=="1"||p=="2"||p=="3")selectedPage=p.toInt();
  else{server.send(400,"text/plain","Invalid display page");return;}
+ dbLastInteraction=millis();dbSleeping=false;
  respond("Display: "+p);
 });
-server.on("/mood",HTTP_GET,[](){String v=server.arg("value");if(v=="happy"||v=="normal"||v=="angry"||v=="surprised"||v=="sleepy"||v=="love"){mood=v;respond("Mood: "+v);}else server.send(400,"text/plain","Unknown mood");});
+server.on("/mood",HTTP_GET,[](){String v=server.arg("value");if(v=="happy"||v=="normal"||v=="angry"||v=="surprised"||v=="sleepy"||v=="love"){mood=v;dbSleeping=false;dbLastInteraction=millis();respond("Mood: "+v);}else server.send(400,"text/plain","Unknown mood");});
 server.on("/clock",HTTP_GET,[](){clockSeconds=(unsigned long)server.arg("seconds").toInt()%86400UL;clockSetMillis=millis();clockReady=true;respond("Clock synced");});
 server.on("/timer",HTTP_GET,[](){String a=server.arg("action");if(a=="start"){if(!running){running=true;phaseStart=millis();phaseAlert=false;}}else if(a=="pause"){if(running){unsigned long elapsed=millis()-phaseStart;phaseDuration=(elapsed>=phaseDuration)?0UL:phaseDuration-elapsed;}running=false;}else if(a=="reset"){running=false;workPhase=true;phaseDuration=25UL*60000UL;phaseAlert=false;}respond("Timer: "+a);});
-server.on("/pet",HTTP_GET,[](){String a=server.arg("action");if(a=="play"){happiness=min(100,happiness+10);energy=max(0,energy-5);mood="happy";buddyMessage="Play time!";}else if(a=="rest"){energy=min(100,energy+15);mood="sleepy";buddyMessage="Recharge time."; }else if(a=="care"){happiness=min(100,happiness+5);energy=min(100,energy+5);buddyMessage="Thanks for caring!";}saveBuddy();respond("Pet: "+a);});
+server.on("/pet",HTTP_GET,[](){String a=server.arg("action");if(a=="play"){happiness=min(100,happiness+10);energy=max(0,energy-5);mood="happy";buddyMessage="Play time!";}else if(a=="rest"){energy=min(100,energy+15);mood="sleepy";buddyMessage="Recharge time."; }else if(a=="care"){happiness=min(100,happiness+5);energy=min(100,energy+5);buddyMessage="Thanks for caring!";}dbLastInteraction=millis();dbSleeping=false;saveBuddy();respond("Pet: "+a);});
 server.on("/reminder",HTTP_GET,[](){int m=server.arg("minute").toInt();if(m<0||m>=1440){server.send(400,"text/plain","Invalid time");return;}reminderMinute=m;reminderText=server.arg("text");reminderTriggered=false;reminderId++;saveBuddy();respond("Reminder saved");});
 server.on("/state",HTTP_GET,[](){
 unsigned long remaining=phaseDuration;if(running){unsigned long elapsed=millis()-phaseStart;remaining=elapsed>=phaseDuration?0:phaseDuration-elapsed;}
@@ -132,13 +139,14 @@ String clock=clockReady?fmtTime(localSeconds())+" (HH:MM modulo 24h)":"Not synce
 if(clockReady){unsigned long s=localSeconds();char b[9];snprintf(b,sizeof(b),"%02lu:%02lu:%02lu",s/3600UL,(s/60UL)%60UL,s%60UL);clock=String(b);}
 String reminder=(clockReady&&reminderTriggered)?reminderText:"";
 String alert=phaseAlert?(workPhase?"Break finished! Back to focus.":"Focus complete! Take a break."):"";
-String out="{\"mood\":\""+jsonEscape(mood)+"\",\"clock\":\""+clock+"\",\"timer\":\""+fmtTime((remaining+999UL)/1000UL)+"\",\"phase\":\""+String(workPhase?"Focus session":"Break session")+"\",\"happiness\":"+String(happiness)+",\"energy\":"+String(energy)+",\"completedFocus\":"+String(completedFocus)+",\"message\":\""+jsonEscape(buddyMessage)+"\",\"alert\":\""+jsonEscape(alert)+"\",\"alertId\":"+String(alertId)+",\"reminderId\":"+String(reminderId)+",\"reminder\":\""+jsonEscape(reminder)+"\"}";
+String out="{\"sleeping\":"+(dbSleeping?String("true"):String("false"))+",\"mood\":\""+jsonEscape(mood)+"\",\"clock\":\""+clock+"\",\"timer\":\""+fmtTime((remaining+999UL)/1000UL)+"\",\"phase\":\""+String(workPhase?"Focus session":"Break session")+"\",\"happiness\":"+String(happiness)+",\"energy\":"+String(energy)+",\"completedFocus\":"+String(completedFocus)+",\"message\":\""+jsonEscape(buddyMessage)+"\",\"alert\":\""+jsonEscape(alert)+"\",\"alertId\":"+String(alertId)+",\"reminderId\":"+String(reminderId)+",\"reminder\":\""+jsonEscape(reminder)+"\"}";
 server.send(200,"application/json",out);
 });
 server.begin();lastPetDecay=millis();Serial.println(WiFi.softAPIP());
 }
 void loop(){
 server.handleClient();
+if(!dbSleeping && millis()-dbLastInteraction>=DB_AUTO_SLEEP_MS && !running){dbSleeping=true;buddyMessage="Zzz...";}
 static unsigned long lastDisplay=0;
 unsigned long interval=250UL;
 #if DISPLAY_TYPE >= 1 && DISPLAY_TYPE <= 4
@@ -161,6 +169,7 @@ if(now-lastPetDecay>=60000UL){
   lastPetDecay+=minutes*60000UL;
   happiness=max(0,happiness-(int)min(minutes,100UL));
   energy=max(0,energy-(int)min(minutes,100UL));
+  if(energy<15 && !running && !dbSleeping){buddyMessage="I need a little rest!";}
   static unsigned long lastSaved=0;
   if(now-lastSaved>=900000UL){saveBuddy();lastSaved=now;}
 }

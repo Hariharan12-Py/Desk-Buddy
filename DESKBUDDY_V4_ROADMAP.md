@@ -33,7 +33,7 @@ The branch starts from the latest V3 main, including OLED support, touch gesture
 
 ## Work status
 - [x] Replace prior V4 roadmap and create isolated V4 reboot branch
-- [ ] Phase 1: advanced eye engine
+- [x] Phase 1: advanced eye engine (initial implementation committed; compile and hardware verification pending)
 - [ ] Phase 2: personality and daily routines
 - [ ] Phase 3: touch navigation
 - [ ] Phase 4: web face designer

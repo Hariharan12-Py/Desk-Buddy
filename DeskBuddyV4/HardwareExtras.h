@@ -158,12 +158,3 @@ void extrasLoop(){
 }
 
 #endif
-#if ENABLE_BUZZER
-if(beepUntil && (long)(t-beepUntil)>=0){digitalWrite(BUZZER_PIN,LOW);beepUntil=0;}
-if(secondBeepAt && (long)(t-secondBeepAt)>=0){digitalWrite(BUZZER_PIN,HIGH);beepUntil=t+75UL;secondBeepAt=0;}
-#endif
-#if ENABLE_SERVO
-if(t-lastMove>3000UL){lastMove=t;headAngle=(mood=="sleepy")?90:((mood=="happy"||mood=="love")?((headAngle==65)?115:65):((mood=="surprised")?110:90));head.write(headAngle);}
-#endif
-}
-#endif

@@ -58,6 +58,7 @@ unsigned long completedFocus=0;
 String buddyMessage="Ready to study!";
 bool dbSleeping=false;
 unsigned long dbLastInteraction=0;
+unsigned long touchMoodUntil=0; // Shared by the touch handler and OLED renderer.
 // Automatic deep sleep disabled: Sleepy Head is a temporary idle animation.
 String fmtTime(unsigned long seconds);
 unsigned long localSeconds();

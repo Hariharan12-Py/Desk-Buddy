@@ -57,7 +57,7 @@ Servo head;
 #endif
 // Debounced touch gestures: short tap, second tap within 800 ms, long hold.
 unsigned long touchDownAt=0, touchLastTapAt=0, touchDebounceAt=0;
-unsigned long beepUntil=0,secondBeepAt=0,touchMoodUntil=0;
+unsigned long beepUntil=0,secondBeepAt=0;
 String moodBeforeTouch="happy";
 uint8_t touchTapCount=0;
 bool lastButton=false, touchLongHandled=false;

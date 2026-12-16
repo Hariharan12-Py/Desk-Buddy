@@ -76,7 +76,7 @@ let mood='happy', lastAlertId=0, lastReminderId=0, glance=0;
 // Automatic blinks and occasional single-eye winks, browser face only.
 let eyeAction='none', eyeActionUntil=0, nextEyeAction=Date.now()+2500;
 const c=document.getElementById('face'),g=c.getContext('2d');
-const moods=['happy','normal','angry','surprised','sleepy','love'];
+const moods=['happy','normal','angry','surprised','sleepy','love','confused'];
 function speak(t){if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}else alert('Speech not supported')}
 async function cmd(url){try{let r=await fetch(url);document.getElementById('status').textContent=await r.text()}catch(e){document.getElementById('status').textContent='ESP disconnected'}}
 moods.forEach(m=>{let b=document.createElement('button');b.textContent=m;b.onclick=()=>{mood=m;cmd('/mood?value='+m)};document.getElementById('moods').append(b)});
@@ -128,7 +128,7 @@ server.on("/display",HTTP_GET,[](){
  dbLastInteraction=millis();dbSleeping=false;
  respond("Display: "+p);
 });
-server.on("/mood",HTTP_GET,[](){String v=server.arg("value");if(v=="happy"||v=="normal"||v=="angry"||v=="surprised"||v=="sleepy"||v=="love"){mood=v;dbSleeping=false;dbLastInteraction=millis();respond("Mood: "+v);}else server.send(400,"text/plain","Unknown mood");});
+server.on("/mood",HTTP_GET,[](){String v=server.arg("value");if(v=="happy"||v=="normal"||v=="angry"||v=="surprised"||v=="sleepy"||v=="love"||v=="confused"){mood=v;dbSleeping=false;dbLastInteraction=millis();respond("Mood: "+v);}else server.send(400,"text/plain","Unknown mood");});
 server.on("/clock",HTTP_GET,[](){clockSeconds=(unsigned long)server.arg("seconds").toInt()%86400UL;clockSetMillis=millis();clockReady=true;respond("Clock synced");});
 server.on("/timer",HTTP_GET,[](){String a=server.arg("action");if(a=="start"){if(!running){running=true;phaseStart=millis();phaseAlert=false;}}else if(a=="pause"){if(running){unsigned long elapsed=millis()-phaseStart;phaseDuration=(elapsed>=phaseDuration)?0UL:phaseDuration-elapsed;}running=false;}else if(a=="reset"){running=false;workPhase=true;phaseDuration=25UL*60000UL;phaseAlert=false;}respond("Timer: "+a);});
 server.on("/pet",HTTP_GET,[](){String a=server.arg("action");if(a=="play"){happiness=min(100,happiness+10);energy=max(0,energy-5);mood="happy";buddyMessage="Play time!";}else if(a=="rest"){energy=min(100,energy+15);mood="sleepy";buddyMessage="Recharge time."; }else if(a=="care"){happiness=min(100,happiness+5);energy=min(100,energy+5);buddyMessage="Thanks for caring!";}dbLastInteraction=millis();dbSleeping=false;saveBuddy();respond("Pet: "+a);});

@@ -263,7 +263,7 @@ void dbV4IdleTick(unsigned long now){
  if(dbSleeping||running||touchMoodUntil||(dbLastInteraction&&now-dbLastInteraction<3500UL)){
   dbV4IdleAction=255;dbV4NextIdle=now+15000UL;return;
  }
- if(dbV4IdleAction!=255&&now-dbV4IdleStart>=3000UL){
+ if(dbV4IdleAction!=255&&now-dbV4IdleStart>=3600UL){
   dbV4IdleAction=255;dbV4NextIdle=now+15000UL;
  }
  if(dbV4IdleAction==255&&(long)(now-dbV4NextIdle)>=0){
@@ -274,69 +274,86 @@ void dbV4IdleTick(unsigned long now){
 }
 void dbV4DrawIdle(uint16_t fg,unsigned long now){
  if(dbV4IdleAction==255)return;
- const uint8_t a=dbV4IdleAction;
- const unsigned long age=now-dbV4IdleStart;
- const int phase=(int)(age/250UL);
- dbScreen.fillRect(0,0,128,64,0);
- dbText(3,1,String(dbV4ActionName(a)),fg,1);
- int x=20+(phase%9)*10;
- switch(a){
- case 0:{ // Sneaky Peek: look left/right, duck, pop up, wink.
-  unsigned long t=age%3000UL;
-  float dx=0,yy=22;
-  auto ease=[](float v)->float{if(v<0)v=0;if(v>1)v=1;return v*v*(3-2*v);};
-  if(t<550)dx=-9*ease(t/550.0f);
-  else if(t<1050)dx=-9+18*ease((t-550)/500.0f);
-  else if(t<1450){dx=9;yy=22+42*ease((t-1050)/400.0f);}
-  else if(t<1850){dx=9;yy=64-42*ease((t-1450)/400.0f);}
-  bool wink=t>=2050&&t<2250;
+ uint8_t id=dbV4IdleAction;
+ unsigned long t=(now-dbV4IdleStart)%3600UL;
+ auto ease=[](float x)->float{if(x<0)x=0;if(x>1)x=1;return x*x*(3-2*x);};
+ auto eyes=[&](int dx,int dy,float open,int tilt=0){
   for(int i=0;i<2;i++){
-   int cx=(i==0?40:88)+(int)dx;
-   int eh=(i==1&&wink)?2:24;
-   int ey=(int)yy+(24-eh)/2;
-   dbScreen.fillRoundRect(cx-13,ey,26,eh,eh<5?1:9,fg);
-   if(eh>5)dbScreen.fillRoundRect(cx-3,ey+7,7,11,3,0);
+   int cx=(i==0?40:88)+dx,h=(int)(24*open);if(h<2)h=2;
+   int y=21+(24-h)/2+dy;
+   dbScreen.fillRoundRect(cx-12,y,24,h,h<8?1:7,fg);
+   if(h>8)dbScreen.fillRoundRect(cx-3+tilt,y+7,7,10,3,0);
   }
-  if(t>1850){dbScreen.drawPixel(61,49,fg);dbScreen.drawFastHLine(62,51,5,fg);dbScreen.drawPixel(67,49,fg);}
-  if(t>2400){dbScreen.fillCircle(113,15,2,fg);dbScreen.drawPixel(117,11,fg);}
-  break;
- }
- case 1: // dramatic eyes and a bat-like emblem
-  dbScreen.drawLine(20,34,43,27,fg);dbScreen.drawLine(85,27,108,34,fg);
-  dbScreen.fillTriangle(48,43,64,49,64,35,fg);
-  dbScreen.fillTriangle(80,43,64,49,64,35,fg);break;
- case 2: // game respawn
-  if(phase<6){dbScreen.drawLine(34,25,48,39,fg);dbScreen.drawLine(48,25,34,39,fg);dbScreen.drawLine(80,25,94,39,fg);dbScreen.drawLine(94,25,80,39,fg);}
-  else {dbScreen.fillRoundRect(33,25,17,22,6,fg);dbScreen.fillRoundRect(78,25,17,22,6,fg);}break;
- case 3: // ball flight and six
-  dbScreen.drawCircle(15+x/2,39-(phase%5)*3,4,fg);
-  dbText(51,30,"SIX!",fg,2);break;
- case 4: // drowsy yawn
-  dbScreen.drawFastHLine(27,30,22,fg);dbScreen.drawFastHLine(79,30,22,fg);
-  dbScreen.drawCircle(64,45,3+phase%4,fg);dbText(105,18,"Zz",fg);break;
- case 5: // bouncing eyes and notes
-  dbScreen.fillRoundRect(30,29+(phase%2)*5,18,18,6,fg);
-  dbScreen.fillRoundRect(80,29+((phase+1)%2)*5,18,18,6,fg);
-  dbText(59,21,"*",fg);break;
- case 6: // arcade dot chomper
-  dbScreen.fillCircle(x,36,11,fg);
-  dbScreen.fillTriangle(x,36,x+12,29+(phase%2)*4,x+12,43-(phase%2)*4,0);
-  for(int p=75;p<125;p+=12)if(p>x+8)dbScreen.fillCircle(p,36,2,fg);break;
- case 7: // power up
-  dbScreen.fillRoundRect(32,24,19,27,7,fg);dbScreen.fillRoundRect(78,24,19,27,7,fg);
-  dbScreen.drawLine(15,27,23,38,fg);dbScreen.drawLine(23,38,15,47,fg);
-  dbScreen.drawLine(113,27,105,38,fg);dbScreen.drawLine(105,38,113,47,fg);break;
- case 8: // sun and cloud
-  dbScreen.drawCircle(35,34,12,fg);
-  dbScreen.drawCircle(80+(phase%5)*3,35,9,fg);
-  dbScreen.drawCircle(93+(phase%5)*3,33,11,fg);
-  dbScreen.drawFastHLine(72+(phase%5)*3,44,38,fg);break;
- default: // confetti victory
-  dbScreen.fillRoundRect(31,28,19,23,7,fg);dbScreen.fillRoundRect(78,28,19,23,7,fg);
-  for(int i=0;i<8;i++)dbScreen.drawPixel((i*17+phase*3)%128,18+(i*11+phase*2)%39,fg);
-  dbText(53,43,"WIN",fg);break;
+ };
+ auto spark=[&](int x,int y,int radius){
+  dbScreen.drawFastHLine(x-radius,y,radius*2+1,fg);
+  dbScreen.drawFastVLine(x,y-radius,radius*2+1,fg);
+ };
+ dbScreen.fillRect(0,0,128,64,0);
+ switch(id){
+ case 0:{ // 1 Sneaky Peek
+  int dx=t<650?-10*ease(t/650.0f):t<1250?-10+20*ease((t-650)/600.0f):t<2100?10:0;
+  int dy=t<1550?0:t<1950?45*ease((t-1550)/400.0f):t<2450?45*(1-ease((t-1950)/500.0f)):0;
+  eyes(dx,dy,(t>2700&&t<2990)?.08f:1.0f,dx/4);
+  if(t>2550)dbScreen.drawRoundRect(59,45,10,8,4,fg);
+  if(t>3100)spark(112,14,3);break;}
+ case 1:{ // 2 Hero landing
+  float o=t<850?1-.83f*ease(t/850.0f):t<1600?.17f:.17f+.83f*ease((t-1600)/650.0f);
+  eyes(0,0,o);
+  if(t>1000&&t<2700){int y=56-22*ease((t-1000)/600.0f);
+   dbScreen.drawLine(10,56,64,y,fg);dbScreen.drawLine(118,56,64,y,fg);
+   dbScreen.drawLine(64,34,57,48,fg);dbScreen.drawLine(64,34,71,48,fg);}
+  if(t>2500){spark(14,15,4);spark(114,15,4);}break;}
+ case 2:{ // 3 Respawn
+  if(t<1000)eyes((int)(5*sin(t/40.0f)),0,t%180<50?.12f:1);
+  else if(t<2300){dbText(25,13,"RESPAWNING",fg,1);dbScreen.drawRect(19,34,90,9,fg);
+   dbScreen.fillRect(21,36,(int)(86*ease((t-1000)/1300.0f)),5,fg);}
+  else{eyes(0,-5*(1-ease((t-2300)/400.0f)),1);spark(64,12,4);}break;}
+ case 3:{ // 4 Cricket six
+  if(t<1500){int bx=10+100*ease(t/1500.0f),by=40-24*sin(3.14159f*t/1500.0f);
+   eyes((bx-64)/8,0,1);dbScreen.fillCircle(bx,by,3,fg);}
+  else if(t<2300){eyes(0,0,.6f);dbScreen.drawLine(14,54,34,25,fg);dbScreen.drawLine(18,54,38,25,fg);dbScreen.fillCircle(94,12,3,fg);}
+  else{eyes(0,-2,1);dbText(52,46,"6!",fg,2);for(int k=0;k<5;k++)spark(12+k*25,15+(k%2)*7,2);}break;}
+ case 4:{ // 5 Sleepy yawn
+  float o=t<1300?1-.9f*ease(t/1300.0f):t<2400?.1f:.1f+.9f*ease((t-2400)/900.0f);
+  eyes(0,0,o);dbScreen.drawCircle(64,53,3+(int)(5*sin(3.14159f*(t<3000?t:3000)/3000.0f)),fg);
+  if(t>900)dbText(100,24-(t-900)/220,"z",fg,1);
+  if(t>1400)dbText(112,26-(t-1400)/200,"Z",fg,1);break;}
+ case 5:{ // 6 Tiny dance
+  int offset=t<2900?((t/300)%2?6:-6):0;
+  eyes(offset,-abs((int)(6*sin(t/170.0f))),1,offset/3);
+  for(int k=0;k<3;k++){int x=10+k*52,y=18+(int)(9*sin(t/240.0f+k));
+   dbScreen.fillCircle(x,y,2,fg);dbScreen.drawLine(x+2,y,x+2,y-10,fg);dbScreen.drawLine(x+2,y-10,x+7,y-7,fg);}
+  if(t>2900)spark(64,11,4);break;}
+ case 6:{ // 7 Arcade chomp
+  int px=12+104*ease(t/3200.0f);eyes((px-64)/12,-3,1);
+  dbScreen.fillCircle(px,55,7,fg);
+  dbScreen.fillTriangle(px,55,px+9,51-(t%300)/130,px+9,59+(t%300)/130,0);
+  for(int k=18;k<128;k+=13)if(k>px+9)dbScreen.fillCircle(k,55,1,fg);break;}
+ case 7:{ // 8 Power up
+  eyes(0,0,.65f);
+  float z=1+.25f*sin(t/100.0f);
+  for(int side=-1;side<=1;side+=2){int x=64+side*53;
+   dbScreen.drawLine(x,18,x-side*7*z,32,fg);
+   dbScreen.drawLine(x-side*7*z,32,x+side*2,32,fg);
+   dbScreen.drawLine(x+side*2,32,x-side*8*z,49,fg);}
+  if(t>2100)for(int k=0;k<8;k++){float angle=k*3.14159f/4;
+   float radius=21+8*ease((t-2100)/900.0f);
+   spark(64+cos(angle)*radius,34+sin(angle)*radius,2);}break;}
+ case 8:{ // 9 Afternoon
+  int x=128-150*ease(t/3600.0f);
+  dbScreen.drawCircle(20,16,9,fg);
+  dbScreen.drawCircle(x,16,7,fg);dbScreen.drawCircle(x+10,13,9,fg);
+  dbScreen.drawFastHLine(x-7,23,25,fg);
+  eyes((int)(4*sin(t/800.0f)),3,.8f);dbScreen.drawRoundRect(59,48,10,8,4,fg);break;}
+ default:{ // 10 Victory
+  int jump=t>=900&&t<1450?-(int)(11*sin(3.14159f*(t-900)/550.0f)):0;
+  eyes(0,jump,1);dbScreen.drawRoundRect(57,43+jump,14,12,6,fg);
+  if(t>1100)for(int k=0;k<18;k++)dbScreen.fillRect((k*31+17)%128,(int)(k*19+(t-1100)/18)%63,2,3,fg);
+  if(t>2500){spark(12,13,4);spark(115,13,4);}break;}
  }
 }
+
 #endif
 void displayLoop(){
 #if DISPLAY_TYPE == 0

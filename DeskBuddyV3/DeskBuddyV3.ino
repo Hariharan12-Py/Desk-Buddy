@@ -2,7 +2,7 @@
  DeskBuddy v3 - no additional sensors required.
  Supported: ESP32 family and ESP8266. WiFi phone dashboard.
  Time: synced from phone browser, no internet or RTC required.
- V3 hardware: ST7789 240x240 TFT, TTP223 touch and active buzzer.
+ V3 hardware: ESP32-S3 Super Mini, 128x64 I2C OLED, HW-763 touch and active buzzer.
  Optional hardware code lives in HardwareExtras.h; no servo is required.
 */
 #define ENABLE_HARDWARE_EXTRAS 1
@@ -11,7 +11,7 @@
 #define ENABLE_BUZZER 1
 // Select display: 0=browser, 1=SSD1306, 2=SH1106, 3=ST7735,
 // 4=ST7789 (240x240), 5=I2C character LCD.
-#define DISPLAY_TYPE 4
+#define DISPLAY_TYPE 1
 #define OLED_ADDRESS 0x3C
 #define LCD_ADDRESS 0x27
 #define LCD_COLS 16

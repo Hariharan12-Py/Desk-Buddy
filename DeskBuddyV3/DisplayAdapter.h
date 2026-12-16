@@ -104,6 +104,7 @@ float dbV4Lid=1.0f;
 float dbV4TargetLid=1.0f;
 unsigned long dbV4LastFrame=0;
 uint8_t dbV4IdleAction=255;
+unsigned long dbV4LastSleepyScene=0;
 float dbV4GazeX=0,dbV4GazeY=0,dbV4EyeLids[2]={1,1};
 float dbV4LookTargetX=0,dbV4LookTargetY=0;
 unsigned long dbV4NextLook=0,dbV4LookHoldUntil=0;
@@ -270,21 +271,28 @@ void dbTftExpressiveFace(bool forceRedraw=false){
 // Runs every 15 seconds while awake. Touch and sleep cancel the scene.
 #if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
 uint8_t dbV4LastAction=255;
-unsigned long dbV4IdleStart=0,dbV4NextIdle=15000UL;
+unsigned long dbV4IdleStart=0,dbV4NextIdle=30000UL;
 const char* dbV4ActionName(uint8_t id){
  static const char* names[]={"SNEAKY PEEK","HERO LANDING","RESPAWN!","CRICKET SIX!","SLEEPY HEAD","TINY DANCE","PIXEL CHOMP","POWER UP!","AFTERNOON","VICTORY!"};
  return names[id%10];
 }
 void dbV4IdleTick(unsigned long now){
  if(dbSleeping||running||touchMoodUntil||(dbLastInteraction&&now-dbLastInteraction<3500UL)){
-  dbV4IdleAction=255;dbV4NextIdle=now+15000UL;return;
+  dbV4IdleAction=255;dbV4NextIdle=now+30000UL;return;
  }
  if(dbV4IdleAction!=255&&now-dbV4IdleStart>=3600UL){
-  dbV4IdleAction=255;dbV4NextIdle=now+15000UL;
+  dbV4IdleAction=255;dbV4NextIdle=now+30000UL;
  }
  if(dbV4IdleAction==255&&(long)(now-dbV4NextIdle)>=0){
   uint8_t pick=(uint8_t)random(10);
+  // Sleepy Head is a brief idle scene, not the device sleep state.
+  // Offer it occasionally after inactivity, never every cycle.
+  if(dbV4LastSleepyScene==0 || now-dbV4LastSleepyScene>=120000UL){
+   if(random(100)<35)pick=4;
+  }
+  if(pick==4 && dbV4LastSleepyScene && now-dbV4LastSleepyScene<120000UL)pick=(uint8_t)random(4);
   if(pick==dbV4LastAction)pick=(pick+1+(uint8_t)random(9))%10;
+  if(pick==4)dbV4LastSleepyScene=now;
   dbV4LastAction=pick;dbV4IdleAction=pick;dbV4IdleStart=now;
  }
 }

@@ -67,8 +67,8 @@ void dbUpdateEyes(){
  if((long)(now-dbNextEyeAction)>=0){
   uint8_t roll=(uint8_t)random(100);
   dbEyeAction=roll<65?1:(roll<83?2:3);
-  dbEyeActionUntil=now+(dbEyeAction==1?140UL:260UL);
-  dbNextEyeAction=now+2800UL+(unsigned long)random(2600);
+  dbEyeActionUntil=now+(dbEyeAction==1?140UL:260UL)*100UL/animationPercent;
+  dbNextEyeAction=now+(2800UL+(unsigned long)random(2600))*100UL/animationPercent;
  }
  if((long)(now-dbEyeActionUntil)>=0)dbEyeAction=0;
 }
@@ -142,7 +142,7 @@ void dbV4Face(int w,int h,uint16_t fg){
  for(int i=0;i<2;i++){
   bool wink=dbEyeAction==(i==0?2:3);
   float target=(sleepy||blink||wink)?.08f:1.0f;
-  float speed=delta/(target<dbV4EyeLids[i]?85.0f:145.0f);
+  float speed=(delta*animationPercent/100.0f)/(target<dbV4EyeLids[i]?85.0f:145.0f);
   dbV4EyeLids[i]+=max(-speed,min(speed,target-dbV4EyeLids[i]));
   float lid=dbV4EyeLids[i];
   int x=centers[i]+(int)dbV4GazeX,y=baseY+(int)dbV4GazeY;
@@ -153,7 +153,7 @@ void dbV4Face(int w,int h,uint16_t fg){
    dbScreen.fillCircle(x-5,y-4,6,fg);dbScreen.fillCircle(x+5,y-4,6,fg);
    dbScreen.fillTriangle(x-11,y-2,x+11,y-2,x,y+13,fg);
   }else if(halfHeight<=3)dbScreen.fillRoundRect(x-halfWidth,y-1,halfWidth*2,3,1,fg);
-  else dbScreen.fillRoundRect(x-halfWidth,y-halfHeight,halfWidth*2,halfHeight*2,min(6,halfHeight),fg);
+  else dbScreen.fillRoundRect(x-halfWidth,y-halfHeight,halfWidth*2,halfHeight*2,eyeRadius(min(6,halfHeight),halfWidth*2,halfHeight*2),fg);
   if(!sleepy){
    if(mood=="angry")dbScreen.drawLine(x-12,y-19+(i?5:0),x+12,y-19+(i?0:5),fg);
    else if(mood=="confused")dbScreen.drawLine(x-11,y-20+(i?5:0),x+11,y-20+(i?0:5),fg);
@@ -184,13 +184,13 @@ void dbFace(int w,int h,uint16_t fg){
   int x=i?b:a;
   bool closed=dbSleeping||mood=="sleepy"||dbEyeAction==1||(dbEyeAction==2&&i==0)||(dbEyeAction==3&&i==1);
   if(closed)dbScreen.fillRoundRect(x-eyeW,y,eyeW*2,3,1,fg);
-  else if(mood=="surprised")dbScreen.fillRoundRect(x-eyeW/2,y-eyeH,eyeW,eyeH*2,eyeW/2,fg);
+  else if(mood=="surprised")dbScreen.fillRoundRect(x-eyeW/2,y-eyeH,eyeW,eyeH*2,eyeRadius(eyeW/2,eyeW,eyeH*2),fg);
   else if(mood=="love"){
    dbScreen.fillCircle(x-eyeW/2,y-eyeH/3,eyeW/2,fg);
    dbScreen.fillCircle(x+eyeW/2,y-eyeH/3,eyeW/2,fg);
    dbScreen.fillTriangle(x-eyeW,y,x+eyeW,y,x,y+eyeH,fg);
   }else{
-   dbScreen.fillRoundRect(x-eyeW,y-eyeH,eyeW*2,eyeH*2,eyeW/2,fg);
+   dbScreen.fillRoundRect(x-eyeW,y-eyeH,eyeW*2,eyeH*2,eyeRadius(eyeW/2,eyeW*2,eyeH*2),fg);
    if(mood=="angry")dbScreen.drawLine(x-eyeW,y-eyeH-3,x+eyeW,y-eyeH+3,fg);
   }
  }
@@ -218,8 +218,9 @@ void dbTftExpressiveFace(bool forceRedraw=false){
  // Slow, smooth eye drift using small increments. Blink/wink state remains shared.
  int gx=(int)(5.0f*sin((float)now/1550.0f)+3.0f*sin((float)now/3900.0f));
  int gy=(int)(3.0f*sin((float)now/2100.0f));
- if(!forceRedraw&&gx==oldX&&gy==oldY&&oldEye==dbEyeAction&&oldMood==mood)return;
- oldX=gx;oldY=gy;oldEye=dbEyeAction;oldMood=mood;
+ static uint8_t oldStyle=255;
+ if(!forceRedraw&&eyeStyle==oldStyle&&gx==oldX&&gy==oldY&&oldEye==dbEyeAction&&oldMood==mood)return;
+ oldStyle=eyeStyle;oldX=gx;oldY=gy;oldEye=dbEyeAction;oldMood=mood;
  const uint16_t cyan=0x07FF,soft=0x6FFF,dim=0x02D7;
  // The screen is 240x240. This region contains only the face.
  dbScreen.fillRect(15,52,210,148,ST77XX_BLACK);
@@ -240,7 +241,7 @@ void dbTftExpressiveFace(bool forceRedraw=false){
   }else{
    int eyeH=mood=="happy"?49:mood=="surprised"?75:65;
    int eyeW=mood=="surprised"?37:50;
-   dbScreen.fillRoundRect(cx-eyeW/2,cy-eyeH/2,eyeW,eyeH,eyeW/3,cyan);
+   dbScreen.fillRoundRect(cx-eyeW/2,cy-eyeH/2,eyeW,eyeH,eyeRadius(eyeW/3,eyeW,eyeH),cyan);
    // A subtle highlight adds depth without expensive alpha blending.
    dbScreen.drawFastVLine(cx-eyeW/2+4,cy-eyeH/2+12,max(2,eyeH-24),soft);
   }

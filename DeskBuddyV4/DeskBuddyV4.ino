@@ -31,6 +31,13 @@ ESP8266WebServer server(80);
 const char* ssid="DeskBuddy-Robot";
 const char* pass="buddy1234";
 String mood="happy";
+uint8_t eyeStyle=0; // Classic, round, square.
+uint16_t animationPercent=100;
+int eyeRadius(int classicRadius,int width,int height){
+ if(eyeStyle==2)return 1;
+ if(eyeStyle==1)return min(width,height)/2;
+ return classicRadius;
+}
 int happiness=70,energy=80;
 bool running=false,workPhase=true;
 unsigned long phaseStart=0,phaseDuration=25UL*60000UL;
@@ -66,7 +73,10 @@ canvas{max-width:100%;background:#111c31;border-radius:18px}
 <section><h3 id="timer">25:00</h3><button onclick="cmd('/timer?action=start')">Start</button><button onclick="cmd('/timer?action=pause')">Pause</button><button onclick="cmd('/timer?action=reset')">Reset</button><p id="phase">Focus session</p></section>
 <section><h3>Study progress</h3><p id="stats">0 completed focus sessions</p><p id="buddyMessage">Ready to study!</p></section>
 <section><h3>Virtual pet</h3><p id="pet">Loading...</p><label>Happiness <progress id="happyBar" max="100" value="70"></progress></label><p><label>Energy <progress id="energyBar" max="100" value="80"></progress></label></p><button onclick="cmd('/pet?action=play')">Play</button><button onclick="cmd('/pet?action=rest')">Rest</button><button onclick="cmd('/pet?action=care')">Care</button></section>
-<section><h3>Expressions</h3><div id="moods"></div><button onclick="cmd('/sleep?action=toggle')">Sleep / Wake</button><p>Tap = happy, double tap = love, hold for 0.6–1.2s and release to advance Face → Clock → Timer → Pet. Hold through 1.2s for sleep/wake.</p></section>
+<section><h3>Face designer</h3>
+<label>Eye style <select id="eyeStyle"><option value="0">Classic</option><option value="1">Round</option><option value="2">Square</option></select></label>
+<label>Animation speed <select id="faceSpeed"><option value="65">Gentle</option><option value="100" selected>Normal</option><option value="150">Quick</option></select></label>
+<div id="moods"></div><button onclick="cmd('/sleep?action=toggle')">Sleep / Wake</button><p>Tap = happy, double tap = love, hold for 0.6–1.2s and release to advance Face → Clock → Timer → Pet. Hold through 1.2s for sleep/wake.</p></section>
 <section><h3>Display page</h3><button onclick="cmd('/display?page=auto')">Auto</button><button onclick="cmd('/display?page=0')">Face</button><button onclick="cmd('/display?page=1')">Clock</button><button onclick="cmd('/display?page=2')">Timer</button><button onclick="cmd('/display?page=3')">Pet</button></section>
 <section><h3>Daily reminder</h3><input type="time" id="when"><input id="message" value="Time to stretch"><button onclick="remind()">Set reminder</button><p id="remindStatus"></p></section>
 <section><button onclick="speak('Hello! I am DeskBuddy, your study companion.')">🔊 Talk from phone</button><p>Voice uses your browser's speech synthesis, not an ESP speaker.</p></section>
@@ -82,7 +92,9 @@ async function cmd(url){try{let r=await fetch(url);document.getElementById('stat
 moods.forEach(m=>{let b=document.createElement('button');b.textContent=m;b.onclick=()=>{mood=m;cmd('/mood?value='+m)};document.getElementById('moods').append(b)});
 async function sync(){let d=new Date(),sec=d.getHours()*3600+d.getMinutes()*60+d.getSeconds();await cmd('/clock?seconds='+sec)}
 async function remind(){let v=document.getElementById('when').value;if(!v)return;let [h,m]=v.split(':').map(Number);let msg=document.getElementById('message').value;await cmd('/reminder?minute='+(h*60+m)+'&text='+encodeURIComponent(msg));document.getElementById('remindStatus').textContent='Reminder saved to ESP memory (sync clock after reboot)'}
-async function poll(){try{let d=await (await fetch('/state')).json();mood=d.mood;document.getElementById('clock').textContent=d.clock;
+async function poll(){try{let d=await (await fetch('/state')).json();mood=d.mood;
+if(!styleInput.disabled && document.activeElement!==styleInput)styleInput.value=d.eyeStyle;
+if(!speedInput.disabled && document.activeElement!==speedInput)speedInput.value=d.faceSpeed;document.getElementById('clock').textContent=d.clock;
 document.getElementById('timer').textContent=d.timer;document.getElementById('phase').textContent=d.phase;
 document.getElementById('pet').textContent='Happiness: '+d.happiness+' | Energy: '+d.energy;
 document.getElementById('happyBar').value=d.happiness;document.getElementById('energyBar').value=d.energy;
@@ -92,13 +104,20 @@ document.getElementById('sleepStatus').textContent=d.sleeping?'Buddy is sleeping
 if(d.alert && d.alertId!==lastAlertId){lastAlertId=d.alertId;speak(d.alert)}
 if(d.reminder && d.reminderId!==lastReminderId){lastReminderId=d.reminderId;speak(d.reminder)}
 }catch(e){}}
+const styleInput=document.getElementById('eyeStyle'), speedInput=document.getElementById('faceSpeed');
+for(const [control,key] of [[styleInput,'style'],[speedInput,'speed']]){
+ control.onchange=async()=>{
+  control.disabled=true;
+  try{await cmd('/faceDesign?'+key+'='+control.value)}finally{control.disabled=false}
+ };
+}
 function draw(){let t=Date.now();glance=Math.sin(t/2200)*5;
-if(t>=nextEyeAction){let r=Math.random();eyeAction=r<0.65?'both':r<0.825?'left':'right';eyeActionUntil=t+(eyeAction==='both'?140:260);nextEyeAction=t+2800+Math.random()*2600;}
+if(t>=nextEyeAction){let r=Math.random();eyeAction=r<0.65?'both':r<0.825?'left':'right';eyeActionUntil=t+(eyeAction==='both'?140:260)*100/Number(speedInput.value);nextEyeAction=t+(2800+Math.random()*2600)*100/Number(speedInput.value);}
 let active=t<eyeActionUntil?eyeAction:'none';
 g.clearRect(0,0,320,165);g.fillStyle='#8fe8ff';
 for(let x of [100,220]){let closed=mood==='sleepy'||active==='both'||(active==='left'&&x===100)||(active==='right'&&x===220);if(closed)g.fillRect(x-25,72,50,4);
 else if(mood==='love'){g.font='52px sans-serif';g.textAlign='center';g.fillText('♥',x,94)}
-else{g.beginPath();g.roundRect(x-25+glance,42,50,58,15);g.fill()}}
+else{g.beginPath();g.roundRect(x-25+glance,42,50,58,[15,25,1][Number(styleInput.value)]);g.fill()}}
 g.strokeStyle='#8fe8ff';g.lineWidth=4;g.beginPath();if(mood==='happy'||mood==='love')g.arc(160,113,18,.15,Math.PI-.15);
 else if(mood==='surprised')g.arc(160,122,7,0,7);
 else{g.moveTo(147,123);g.lineTo(173,123)}g.stroke();requestAnimationFrame(draw)}
@@ -128,6 +147,20 @@ server.on("/display",HTTP_GET,[](){
  dbLastInteraction=millis();dbSleeping=false;
  respond("Display: "+p);
 });
+server.on("/faceDesign",HTTP_GET,[](){
+ if(server.hasArg("style")){
+  String v=server.arg("style");
+  if(v!="0"&&v!="1"&&v!="2"){server.send(400,"text/plain","Unknown eye style");return;}
+  eyeStyle=v.toInt();
+ }else if(server.hasArg("speed")){
+  String v=server.arg("speed");
+  if(v!="65"&&v!="100"&&v!="150"){server.send(400,"text/plain","Unknown animation speed");return;}
+  animationPercent=v.toInt();
+ }else{server.send(400,"text/plain","Select an eye style or speed");return;}
+ selectedPage=0;
+ dbLastInteraction=millis();
+ respond("Face design updated");
+});
 server.on("/mood",HTTP_GET,[](){String v=server.arg("value");if(v=="happy"||v=="normal"||v=="angry"||v=="surprised"||v=="sleepy"||v=="love"||v=="confused"){mood=v;dbSleeping=false;dbLastInteraction=millis();respond("Mood: "+v);}else server.send(400,"text/plain","Unknown mood");});
 server.on("/clock",HTTP_GET,[](){clockSeconds=(unsigned long)server.arg("seconds").toInt()%86400UL;clockSetMillis=millis();clockReady=true;respond("Clock synced");});
 server.on("/timer",HTTP_GET,[](){String a=server.arg("action");if(a=="start"){if(!running){running=true;phaseStart=millis();phaseAlert=false;}}else if(a=="pause"){if(running){unsigned long elapsed=millis()-phaseStart;phaseDuration=(elapsed>=phaseDuration)?0UL:phaseDuration-elapsed;}running=false;}else if(a=="reset"){running=false;workPhase=true;phaseDuration=25UL*60000UL;phaseAlert=false;}respond("Timer: "+a);});
@@ -139,7 +172,7 @@ String clock=clockReady?fmtTime(localSeconds())+" (HH:MM modulo 24h)":"Not synce
 if(clockReady){unsigned long s=localSeconds();char b[9];snprintf(b,sizeof(b),"%02lu:%02lu:%02lu",s/3600UL,(s/60UL)%60UL,s%60UL);clock=String(b);}
 String reminder=(clockReady&&reminderTriggered)?reminderText:"";
 String alert=phaseAlert?(workPhase?"Break finished! Back to focus.":"Focus complete! Take a break."):"";
-String out="{\"sleeping\":"+(dbSleeping?String("true"):String("false"))+",\"mood\":\""+jsonEscape(mood)+"\",\"clock\":\""+clock+"\",\"timer\":\""+fmtTime((remaining+999UL)/1000UL)+"\",\"phase\":\""+String(workPhase?"Focus session":"Break session")+"\",\"happiness\":"+String(happiness)+",\"energy\":"+String(energy)+",\"completedFocus\":"+String(completedFocus)+",\"message\":\""+jsonEscape(buddyMessage)+"\",\"alert\":\""+jsonEscape(alert)+"\",\"alertId\":"+String(alertId)+",\"reminderId\":"+String(reminderId)+",\"reminder\":\""+jsonEscape(reminder)+"\"}";
+String out="{\"eyeStyle\":"+String(eyeStyle)+",\"faceSpeed\":"+String(animationPercent)+",\"sleeping\":"+(dbSleeping?String("true"):String("false"))+",\"mood\":\""+jsonEscape(mood)+"\",\"clock\":\""+clock+"\",\"timer\":\""+fmtTime((remaining+999UL)/1000UL)+"\",\"phase\":\""+String(workPhase?"Focus session":"Break session")+"\",\"happiness\":"+String(happiness)+",\"energy\":"+String(energy)+",\"completedFocus\":"+String(completedFocus)+",\"message\":\""+jsonEscape(buddyMessage)+"\",\"alert\":\""+jsonEscape(alert)+"\",\"alertId\":"+String(alertId)+",\"reminderId\":"+String(reminderId)+",\"reminder\":\""+jsonEscape(reminder)+"\"}";
 server.send(200,"application/json",out);
 });
 server.begin();lastPetDecay=millis();Serial.println(WiFi.softAPIP());

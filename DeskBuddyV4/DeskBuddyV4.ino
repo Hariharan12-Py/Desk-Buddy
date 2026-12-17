@@ -148,6 +148,17 @@ server.send(200,"application/json",out);
 server.begin();lastPetDecay=millis();Serial.print("[V4] AP IP: ");Serial.println(WiFi.softAPIP());
 }
 void loop(){
+static unsigned long lastDiagnostics=0;
+if(millis()-lastDiagnostics>=10000UL){
+ lastDiagnostics=millis();
+ Serial.printf("[V4] HEARTBEAT uptime=%lu ms, freeHeap=%u\n",millis(),ESP.getFreeHeap());
+#if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
+ Wire.beginTransmission(OLED_ADDRESS);
+ uint8_t i2cStatus=Wire.endTransmission();
+ Serial.printf("[V4] OLED ready=%d, I2C 0x%02X status=%u (0=ACK)\n",dbReady,OLED_ADDRESS,i2cStatus);
+#endif
+ Serial.printf("[V4] WiFi mode=%d, AP SSID=%s, AP IP=%s, AP MAC=%s, clients=%d\n",(int)WiFi.getMode(),WiFi.softAPSSID().c_str(),WiFi.softAPIP().toString().c_str(),WiFi.softAPmacAddress().c_str(),WiFi.softAPgetStationNum());
+}
 server.handleClient();
 // Do not force sleep on inactivity; preserve explicit sleep/wake controls.
 static unsigned long lastDisplay=0;

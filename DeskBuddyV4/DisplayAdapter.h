@@ -69,7 +69,44 @@ const uint8_t* dbRabbitSprite(){
  if(dbEyeAction==2||dbEyeAction==3)return dbRabbitWink;
  return dbRabbitHappy;
 }
-void dbDrawRabbit(uint16_t fg){dbScreen.drawBitmap(0,0,dbRabbitSprite(),128,64,fg);}
+// Gentle, nonblocking idle motions. No servos or extra hardware.
+void dbDrawRabbit(uint16_t fg){
+ const uint8_t* sprite=dbRabbitSprite();
+ unsigned long now=millis();
+ bool active=!dbSleeping && !running && !touchMoodUntil &&
+             (now-dbLastInteraction>=5000UL);
+ unsigned long cycle=now%24000UL;
+ // Every 24 seconds: a brief ear wiggle, then a sleepy stretch.
+ bool wiggle=active && cycle<1100UL;
+ bool stretch=active && cycle>=2300UL && cycle<3900UL;
+ if(!wiggle && !stretch){dbScreen.drawBitmap(0,0,sprite,128,64,fg);return;}
+ // Bitmap is MSB-first: 16 bytes per 128-pixel row.
+ // Transform only lit pixels; keep all movement within OLED bounds.
+ float phase=wiggle?(float)cycle/1100.0f:(float)(cycle-2300UL)/1600.0f;
+ float pulse=sinf(phase*3.14159265f);
+ for(int y=0;y<64;y++){
+  int shiftX=0,shiftY=0;
+  if(wiggle && y<29){
+   // Top of each floppy ear sways more than its base.
+   int strength=(29-y)*3/29;
+   shiftX=(int)roundf(strength*pulse*((y<16)?1.0f:-0.65f));
+  }
+  if(stretch){
+   // Rabbit rises gently, then settles; lower rows move less.
+   shiftY=-(int)roundf((y<42?3.0f:1.0f)*pulse);
+  }
+  for(int byteX=0;byteX<16;byteX++){
+   uint8_t bits=pgm_read_byte(sprite+y*16+byteX);
+   if(!bits)continue;
+   for(int b=0;b<8;b++){
+    if(!(bits&(0x80>>b)))continue;
+    int x=byteX*8+b+shiftX;
+    int yy=y+shiftY;
+    if(x>=0 && x<128 && yy>=0 && yy<64)dbScreen.drawPixel(x,yy,fg);
+   }
+  }
+ }
+}
 #endif
 bool dbReady=false;
 int selectedPage=-1; // -1 = auto cycle; 0 face, 1 clock, 2 timer, 3 pet
@@ -463,7 +500,7 @@ void displayLoop(){
  ;
  else if(page==1)frame+=timeText;
  else if(page==2)frame+=String(workPhase)+":"+timerText;
- else frame+=String(happiness)+":"+String(energy)+":"+mood+":"+String(dbEyeAction);
+ else frame+=String(happiness)+":"+String(energy)+":"+mood+":"+String(dbEyeAction)+":"+String(millis()/45UL);
  if(frame==lastFrame)return;
  lastFrame=frame;
 #endif

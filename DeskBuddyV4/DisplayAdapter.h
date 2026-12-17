@@ -65,47 +65,46 @@ const uint8_t* dbRabbitSprite(){
  if(mood=="confused")return dbRabbitCurious;
  if(mood=="angry"||mood=="normal")return dbRabbitFocused;
  if(mood=="excited")return dbRabbitExcited;
- if(mood=="love")return dbRabbitHappy;
+ if(mood=="blink")return dbRabbitBlink;
+ if(mood=="wink")return dbRabbitWink;
  if(dbEyeAction==1)return dbRabbitBlink;
  if(dbEyeAction==2||dbEyeAction==3)return dbRabbitWink;
  return dbRabbitHappy;
 }
-// Gentle, nonblocking idle motions. No servos or extra hardware.
+// Match the simulator's 128x64 column animation, plus the existing idle stretch.
 void dbDrawRabbit(uint16_t fg){
  const uint8_t* sprite=dbRabbitSprite();
- unsigned long now=millis();
- bool active=!dbSleeping && !running && !touchMoodUntil &&
-             (now-dbLastInteraction>=5000UL);
- unsigned long cycle=now%24000UL;
- // Every 24 seconds: a brief ear wiggle, then a sleepy stretch.
- bool wiggle=active && cycle<1100UL;
- bool stretch=active && cycle>=2300UL && cycle<3900UL;
- if(!wiggle && !stretch){dbScreen.drawBitmap(0,0,sprite,128,64,fg);return;}
- // Bitmap is MSB-first: 16 bytes per 128-pixel row.
- // Transform only lit pixels; keep all movement within OLED bounds.
- float phase=wiggle?(float)cycle/1100.0f:(float)(cycle-2300UL)/1600.0f;
- float pulse=sinf(phase*3.14159265f);
+ const unsigned long now=millis();
+ const bool neutral=!dbSleeping&&(mood=="happy"||mood=="love");
+ const bool mirror=neutral&&dbEyeAction==2;
+ const int hop=!dbSleeping&&mood=="excited"?-(int)floorf(2.0f*fabsf(sinf(now/210.0f))+0.5f):0;
+ const unsigned long cycle=now%24000UL;
+ const bool stretch=!dbSleeping&&mood!="sleepy"&&!running&&!touchMoodUntil&&now-dbLastInteraction>=5000UL&&cycle>=2300UL&&cycle<3900UL;
+ const float pulse=stretch?sinf((cycle-2300UL)/1600.0f*3.14159265f):0.0f;
+ int offsets[128];
+ for(int x=0;x<128;x++){
+  const float edge=max(0.0f,(abs(x-64)-37)/26.0f);
+  offsets[x]=hop+(int)floorf(edge*sinf(now/290.0f+x/90.0f)+0.5f);
+ }
  for(int y=0;y<64;y++){
-  int shiftX=0,shiftY=0;
-  if(wiggle && y<29){
-   // Top of each floppy ear sways more than its base.
-   int strength=(29-y)*3/29;
-   shiftX=(int)roundf(strength*pulse*((y<16)?1.0f:-0.65f));
-  }
-  if(stretch){
-   // Rabbit rises gently, then settles; lower rows move less.
-   shiftY=-(int)roundf((y<42?3.0f:1.0f)*pulse);
-  }
+  const int rise=stretch?(int)floorf((y<42?3.0f:1.0f)*pulse+0.5f):0;
   for(int byteX=0;byteX<16;byteX++){
-   uint8_t bits=pgm_read_byte(sprite+y*16+byteX);
+   const uint8_t bits=pgm_read_byte(sprite+y*16+byteX);
    if(!bits)continue;
    for(int b=0;b<8;b++){
     if(!(bits&(0x80>>b)))continue;
-    int x=byteX*8+b+shiftX;
-    int yy=y+shiftY;
-    if(x>=0 && x<128 && yy>=0 && yy<64)dbScreen.drawPixel(x,yy,fg);
+    const int srcX=byteX*8+b;
+    const int x=mirror?127-srcX:srcX;
+    const int yy=y+offsets[x]-rise;
+    if(yy>=0&&yy<64)dbScreen.drawPixel(x,yy,fg);
    }
   }
+ }
+ if(!dbSleeping&&mood=="love"){
+  const uint8_t heart[6]={0x36,0x7F,0x7F,0x3E,0x1C,0x08};
+  const int bob=(int)floorf(sinf(now/280.0f)+0.5f);
+  for(int y=0;y<6;y++)
+   for(int x=0;x<7;x++)if(heart[y]&(0x40>>x))dbScreen.drawPixel(90+x,3+y+bob,fg);
  }
 }
 #endif

@@ -58,6 +58,7 @@ LiquidCrystal_I2C dbScreen(LCD_ADDRESS,LCD_COLS,LCD_ROWS);
 
 #if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
 #include "RabbitSprites.h"
+extern uint8_t dbEyeAction;
 const uint8_t* dbRabbitSprite(){
  if(dbSleeping||mood=="sleepy")return dbRabbitSleepy;
  if(mood=="surprised")return dbRabbitSurprised;

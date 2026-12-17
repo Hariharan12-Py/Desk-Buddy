@@ -8,6 +8,7 @@ on:
       - 'DeskBuddyV1/**'
       - 'DeskBuddyV2/**'
       - 'DeskBuddyV3/**'
+      - 'DeskBuddyV4/**'
       - '.github/workflows/firmware-build.yml'
   pull_request:
     paths:
@@ -27,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [DeskBuddyV1, DeskBuddyV2, DeskBuddyV3, DeskBuddyUniversal]
+        version: [DeskBuddyV1, DeskBuddyV2, DeskBuddyV3, DeskBuddyV4, DeskBuddyUniversal]
     steps:
       - uses: actions/checkout@v4
       - uses: arduino/setup-arduino-cli@v2
@@ -56,8 +57,11 @@ jobs:
             arduino-cli compile --fqbn esp32:esp32:esp32 "${sketch}"
             echo "::endgroup::"
           done
+      - name: Compile V4 ESP32-S3 OLED firmware
+        if: matrix.version == 'DeskBuddyV4'
+        run: arduino-cli compile --fqbn esp32:esp32:esp32s3 DeskBuddyV4
       - name: Compile V2/V3 optional hardware
-        if: matrix.version != 'DeskBuddyV1'
+        if: matrix.version == 'DeskBuddyV2' || matrix.version == 'DeskBuddyV3'
         shell: bash
         run: |
           set -euo pipefail

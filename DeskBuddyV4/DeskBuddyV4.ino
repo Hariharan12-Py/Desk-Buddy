@@ -118,7 +118,9 @@ displaySetup();
 #if ENABLE_HARDWARE_EXTRAS
 extrasSetup();
 #endif
-WiFi.mode(WIFI_AP);WiFi.softAP(ssid,pass);
+bool modeOK=WiFi.mode(WIFI_AP);
+ bool apOK=WiFi.softAP(ssid,pass);
+ Serial.printf("[V4] WiFi AP mode: %s; softAP: %s; SSID: %s; stations: %d\n",modeOK?"OK":"FAILED",apOK?"OK":"FAILED",ssid,WiFi.softAPgetStationNum());
 server.on("/",HTTP_GET,[](){server.send_P(200,"text/html",page);});
 server.on("/sleep",HTTP_GET,[](){String a=server.arg("action");if(a=="wake")dbSleeping=false;else if(a=="sleep")dbSleeping=true;else if(a=="toggle")dbSleeping=!dbSleeping;else{server.send(400,"text/plain","Invalid sleep action");return;}dbLastInteraction=millis();mood=dbSleeping?"sleepy":"happy";buddyMessage=dbSleeping?"Good night!":"Ready to study!";respond(dbSleeping?"Sleeping":"Awake");});
 server.on("/display",HTTP_GET,[](){
@@ -143,7 +145,7 @@ String alert=phaseAlert?(workPhase?"Break finished! Back to focus.":"Focus compl
 String out="{\"sleeping\":"+(dbSleeping?String("true"):String("false"))+",\"mood\":\""+jsonEscape(mood)+"\",\"clock\":\""+clock+"\",\"timer\":\""+fmtTime((remaining+999UL)/1000UL)+"\",\"phase\":\""+String(workPhase?"Focus session":"Break session")+"\",\"happiness\":"+String(happiness)+",\"energy\":"+String(energy)+",\"completedFocus\":"+String(completedFocus)+",\"message\":\""+jsonEscape(buddyMessage)+"\",\"alert\":\""+jsonEscape(alert)+"\",\"alertId\":"+String(alertId)+",\"reminderId\":"+String(reminderId)+",\"reminder\":\""+jsonEscape(reminder)+"\"}";
 server.send(200,"application/json",out);
 });
-server.begin();lastPetDecay=millis();Serial.println(WiFi.softAPIP());
+server.begin();lastPetDecay=millis();Serial.print("[V4] AP IP: ");Serial.println(WiFi.softAPIP());
 }
 void loop(){
 server.handleClient();

@@ -11,7 +11,7 @@
 #define ENABLE_BUZZER 1
 // Select display: 0=browser, 1=SSD1306, 2=SH1106, 3=ST7735,
 // 4=ST7789 (240x240), 5=I2C character LCD.
-#define DISPLAY_TYPE 1
+#define DISPLAY_TYPE 0
 #define OLED_ADDRESS 0x3C
 #define LCD_ADDRESS 0x27
 #define LCD_COLS 16

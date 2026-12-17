@@ -56,6 +56,28 @@ LiquidCrystal_I2C dbScreen(LCD_ADDRESS,LCD_COLS,LCD_ROWS);
 #error "DISPLAY_TYPE must be 0 through 5"
 #endif
 
+#if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
+#include "RabbitSprites.h"
+const uint8_t* dbRabbitSprite(){
+ if(dbSleeping||mood=="sleepy")return dbRabbitSleepy;
+ if(mood=="surprised")return dbRabbitSurprised;
+ if(mood=="confused")return dbRabbitCurious;
+ if(mood=="angry"||mood=="normal")return dbRabbitFocused;
+ if(mood=="excited")return dbRabbitExcited;
+ if(mood=="love")return dbRabbitHappy;
+ if(dbEyeAction==1)return dbRabbitBlink;
+ if(dbEyeAction==2||dbEyeAction==3)return dbRabbitWink;
+ return dbRabbitHappy;
+}
+void dbDrawRabbit(uint16_t fg){
+ dbScreen.drawBitmap(0,0,dbRabbitSprite(),128,64,fg);
+ if(mood=="love"){
+  dbScreen.fillCircle(93,6,3,fg);
+  dbScreen.fillCircle(99,6,3,fg);
+  dbScreen.fillTriangle(90,8,102,8,96,15,fg);
+ }
+}
+#endif
 bool dbReady=false;
 int selectedPage=-1; // -1 = auto cycle; 0 face, 1 clock, 2 timer, 3 pet
 // Shared physical-display eye animation: mostly both-eye blinks, sometimes a wink.
@@ -216,13 +238,13 @@ void displayLoop(){
  }
 #if DISPLAY_TYPE >= 1 && DISPLAY_TYPE <= 4
  // Redraw only when visible content changes. Avoid clearing the TFT every 40 ms.
- if(page==0)dbUpdateEyes();
+ if(page==0 || page==3)dbUpdateEyes();
  static String lastFrame="";
  String frame=String(page)+":";
  if(page==0)frame+=mood+":"+String(dbEyeAction);
  else if(page==1)frame+=timeText;
  else if(page==2)frame+=String(workPhase)+":"+timerText;
- else frame+=String(happiness)+":"+String(energy);
+ else frame+=String(happiness)+":"+String(energy)+":"+mood+":"+String(dbEyeAction);
  if(frame==lastFrame)return;
  lastFrame=frame;
 #endif
@@ -242,9 +264,13 @@ void displayLoop(){
   dbText(3,3,workPhase?"FOCUS":"BREAK",fg,1);
   dbText(3,h/2-8,timerText,fg,w>=160?3:2);
  }else{
+#if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
+  dbDrawRabbit(fg);
+#else
   dbText(3,3,"VIRTUAL PET",fg,1);
   dbText(3,h/2-10,"Happy "+String(happiness),fg,1);
   dbText(3,h/2+5,"Energy "+String(energy),fg,1);
+#endif
  }
  #if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
  dbScreen.display();

@@ -109,7 +109,7 @@ void dbDrawRabbit(uint16_t fg){
 }
 #endif
 bool dbReady=false;
-int selectedPage=-1; // -1 = auto cycle; 0 face, 1 clock, 2 timer, 3 pet
+int selectedPage=0; // Default to animated face; -1 = auto cycle; 1 clock, 2 timer, 3 pet
 // Shared physical-display eye animation: mostly both-eye blinks, sometimes a wink.
 // 0 = open, 1 = both closed, 2 = left closed, 3 = right closed.
 uint8_t dbEyeAction=0;
@@ -463,7 +463,7 @@ void displayLoop(){
  // Rotate face, clock, timer and virtual-pet pages every 4 seconds.
  int page=dbSleeping?0:(selectedPage<0?(int)((millis()/4000UL)%4):selectedPage);
 #if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
- // Rabbit remains visible during idle; no robot-face scene override.
+ // Animated robot face and original idle mini-scenes take priority on the Face page.
 #endif
 #if DISPLAY_TYPE == 4
  // Dedicated 240x240 Expressive Buddy renderer, updated independently of text pages.
@@ -513,7 +513,8 @@ void displayLoop(){
  int w=dbScreen.width(),h=dbScreen.height();
  if(page==0){
 #if DISPLAY_TYPE == 1 || DISPLAY_TYPE == 2
-  dbDrawRabbit(fg);
+  if(dbV4IdleAction!=255) dbV4DrawIdle(fg,millis());
+  else dbFace(w,h,fg);
 #else
   dbFace(w,h,fg);
 #endif

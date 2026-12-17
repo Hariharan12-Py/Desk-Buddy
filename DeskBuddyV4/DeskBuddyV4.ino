@@ -111,17 +111,20 @@ String fmtTime(unsigned long seconds){unsigned int m=(seconds/60UL)%60UL;unsigne
 unsigned long localSeconds(){return (clockSeconds+(millis()-clockSetMillis)/1000UL)%86400UL;}
 void respond(String s){server.send(200,"text/plain",s);}
 void setup(){
-Serial.begin(115200);
-loadBuddy();
-dbLastInteraction=millis();
-displaySetup();
+  Serial.begin(115200);
+  delay(2000);
+  Serial.println("[V4] Starting WiFi first...");
+  bool modeOK=WiFi.mode(WIFI_AP);
+  delay(500);
+  bool apOK=WiFi.softAP(ssid,pass,1,0,4);
+  Serial.printf("[V4] WiFi AP mode: %s; softAP: %s; SSID: %s; stations: %d\n",modeOK?"OK":"FAILED",apOK?"OK":"FAILED",ssid,WiFi.softAPgetStationNum());
+  loadBuddy();
+  dbLastInteraction=millis();
+  displaySetup();
 #if ENABLE_HARDWARE_EXTRAS
-extrasSetup();
+  extrasSetup();
 #endif
-bool modeOK=WiFi.mode(WIFI_AP);
- bool apOK=WiFi.softAP(ssid,pass);
- Serial.printf("[V4] WiFi AP mode: %s; softAP: %s; SSID: %s; stations: %d\n",modeOK?"OK":"FAILED",apOK?"OK":"FAILED",ssid,WiFi.softAPgetStationNum());
-server.on("/",HTTP_GET,[](){server.send_P(200,"text/html",page);});
+  server.on("/",HTTP_GET,[](){server.send_P(200,"text/html",page);});
 server.on("/sleep",HTTP_GET,[](){String a=server.arg("action");if(a=="wake")dbSleeping=false;else if(a=="sleep")dbSleeping=true;else if(a=="toggle")dbSleeping=!dbSleeping;else{server.send(400,"text/plain","Invalid sleep action");return;}dbLastInteraction=millis();mood=dbSleeping?"sleepy":"happy";buddyMessage=dbSleeping?"Good night!":"Ready to study!";respond(dbSleeping?"Sleeping":"Awake");});
 server.on("/display",HTTP_GET,[](){
  String p=server.arg("page");
